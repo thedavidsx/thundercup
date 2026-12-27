@@ -1,0 +1,224 @@
+# ThunderCup · Guía de uso (versión 0.2.0)
+
+ThunderCup convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
+lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
+
+No graba, no necesita cuenta y no envía tus videos a ninguna parte. Todo se procesa en tu equipo.
+
+## Qué necesitas
+
+- Windows 10 u 11 de 64 bits. Fue probado en Windows 11.
+- Unos 2 GB libres mientras instalas (el ZIP, la carpeta descomprimida y la copia instalada; al
+  terminar puedes borrar las dos primeras) y espacio para el video que vas a trabajar. Mientras
+  procesa, ThunderCup guarda archivos temporales y avisa si falta espacio.
+- Para transcribir, un modelo de voz: el **preciso** (recomendado, 1,6 GB) o el **liviano**
+  (486 MB). Se descarga una sola vez, y solo si tú lo aceptas. Es lo único que usa internet.
+- Idealmente 8 GB de memoria RAM o más. La transcripción usa varios gigas.
+
+No necesitas instalar Python ni FFmpeg: vienen incluidos.
+
+## Instalar
+
+1. Descomprime el archivo ZIP en cualquier carpeta (clic derecho, «Extraer todo»).
+2. Dentro de la carpeta, abre PowerShell con este comando, que no pide permisos de administrador:
+
+       powershell -ExecutionPolicy Bypass -File instalar.ps1
+
+   Para hacerlo fácil: abre la carpeta en el Explorador, escribe `powershell` en la barra de
+   direcciones y pulsa Enter; luego pega el comando.
+3. Al terminar verás un acceso directo llamado ThunderCup en el escritorio y en el menú Inicio.
+
+El instalador copia el programa a `%LOCALAPPDATA%\Programs\ThunderCup`, en tu usuario. No toca
+nada del sistema ni de otros usuarios. No lo ejecutes como administrador.
+
+Si prefieres no instalar, también puedes abrir `ThunderCup.exe` directamente desde la carpeta
+descomprimida. Funciona igual.
+
+### Actualizar desde la versión 0.1.0
+
+1. **Cierra ThunderCup** (Windows no deja reemplazar un programa abierto).
+2. Descomprime el ZIP nuevo y ejecuta el mismo comando de arriba desde su carpeta.
+
+El instalador reemplaza solo la carpeta del programa. **No toca** tus preferencias (carpeta de
+destino, tema, tamaño de la ventana, modelo elegido), tus modelos de voz ni lo que exportaste: viven
+en `%LOCALAPPDATA%\ThunderCup` y en Documentos. Si la actualización falla a medias, vuelve a
+ejecutar el comando con el ZIP nuevo.
+
+**Qué cambió en la 0.2.0:** modelo de voz **Precisa** (recomendado) además de la liviana; la
+transcripción sale en frases completas y con puntuación, también en videos largos; el campo
+**Nombres y palabras del video**; **Copiar para una IA**; el minuto al inicio de cada frase en los
+documentos; cinco **temas**; la ventana se ajusta a la pantalla y recuerda su tamaño; y el sonido
+sigue la salida de audio de Windows.
+
+**Aviso de Windows.** Este programa no está firmado digitalmente, así que Windows puede mostrar
+«Windows protegió su PC». Si el paquete te lo entregó quien lo construyó, pulsa «Más información»
+y luego «Ejecutar de todas formas». Si no sabes de dónde vino, no lo abras.
+
+## Usarlo, paso a paso
+
+Arriba de la ventana están las cuatro etapas: Importar, Configurar, Revisar y Exportar.
+
+### 1. Importar un video
+
+Arrastra el video hasta la zona central o pulsa **Elegir video**. Sirven archivos MP4, MOV, MKV
+y WebM guardados en este equipo. No se aceptan direcciones web ni carpetas de red.
+
+### 2. Configurar
+
+En «¿Qué quieres extraer?» marca lo que necesitas:
+
+- **Transcripción de audio**: convierte la voz en texto. Elige el **Idioma** (Automático,
+  Español, Inglés o Portugués).
+  - La primera vez pide un modelo de voz. Hay dos: la **precisa** (recomendada) escribe mejor
+    los nombres, las comas y los puntos pero pesa más y tarda más; la **liviana** es más rápida y
+    ocupa menos. Al elegir una se te muestra el nombre, el tamaño, de dónde viene y dónde se
+    guardará, y solo baja si pulsas **Descargar**. Si ya tienes los dos, **Usar este** cambia de uno
+    a otro. La fila dice cuál modelo queda en uso.
+  - Si ya tienes un modelo compatible en el equipo, usa **Usar uno de mi equipo** y elige su
+    archivo `model.bin`; se usa la carpeta que lo contiene. Si le falta algo, la pantalla dice qué.
+  - **Nombres y palabras del video** (opcional): escribe nombres propios o siglas separados por
+    comas, para que se escriban bien. No se guardan ni se registran.
+  - **Puntuación.** El modelo preciso copia el estilo de lo que ya escribió, así que arranca con
+    un ejemplo de frases bien puntuadas (en español, inglés y portugués). Si en un video largo pasa
+    más de un minuto de habla sin un solo punto, ThunderCup vuelve a transcribir ese tramo una vez,
+    con el ejemplo, y deja la versión que puntúa mejor. En otros idiomas no hay ejemplo y el
+    modelo trabaja sin arrastrar el texto anterior. Esto puede sumar algo de tiempo, y nada de esto
+    inventa ni quita palabras. Un hablante que casi no hace pausas puede seguir saliendo con pocos
+    puntos: revisa el texto.
+  - Sin modelo igual puedes sacar capturas.
+- **Capturas de pantalla**: elige el **Método**.
+  - *Híbrido*: una imagen cada cierto tiempo más las que se toman cuando cambia la pantalla.
+  - *Cambio visual*: una imagen cuando cambia lo que se ve. Sirve para presentaciones.
+  - *Intervalo*: una imagen cada cierto número de segundos, desde el inicio.
+  - *Manual*: tú eliges cada imagen al revisar el video.
+  - **Evitar imágenes repetidas** descarta las que quedan casi iguales.
+
+En el cuadro **Destino** ves dónde se guardará todo. **Elegir carpeta** la cambia. Si no eliges
+otra, es la carpeta `ThunderCup` dentro de Documentos.
+
+Cuando esté listo, pulsa **Procesar video**.
+
+### 3. Esperar
+
+**Cuánto tarda.** Depende de tu equipo y se mide en tiempo por minuto de video. En el equipo de
+pruebas (4 hilos del procesador) el modelo **preciso** tardó entre 55 y 85 segundos por cada minuto
+de audio (según el día y la carga del equipo), así que un video de una hora tarda entre una hora y
+hora y media; el **liviano** tardó unos 22 segundos por minuto. Las capturas son mucho más rápidas: buscar los cambios de pantalla en un video
+de 3 minutos tomó unos 9 segundos. Tu equipo puede ser más lento o más rápido. Cuando ThunderCup ya
+midió el suyo, lo muestra junto a cada modelo. Para un video largo, deja el computador conectado y
+sin otro trabajo pesado; puedes cancelar cuando quieras.
+
+Verás el avance. Puedes pulsar **Cancelar** cuando quieras; lo que ya se alcanzó a obtener se
+conserva. Si algo falla, **Reintentar** repite solo lo que no terminó. Al terminar, ThunderCup te
+lleva a revisar lo obtenido.
+
+### 4. Revisar
+
+A la izquierda está el video; a la derecha, el texto con sus tiempos y las capturas.
+
+- **Espacio** reproduce o pausa. **−5 s** y **+5 s** saltan un poco.
+- **Capturar** guarda la imagen del momento que estás viendo.
+- Pulsa una frase del texto para saltar a ese momento. Con **Corregir texto** puedes arreglar lo
+  que el reconocimiento entendió mal.
+- Cada captura tiene una casilla: desmarca las que no quieres en los documentos.
+  **Desmarcar todas** y **Seleccionar todas** marcan o quitan todas de una vez.
+- **Ctrl+F** busca en el texto.
+- **Copiar para una IA** deja en el portapapeles el texto en párrafos, con el minuto al inicio de
+  cada uno y con tus correcciones, sin imágenes. Pégalo donde quieras; no sale nada de este equipo.
+
+Revisa siempre antes de exportar: la transcripción automática se equivoca, sobre todo con ruido,
+voces superpuestas o nombres propios. Lo que no aparezca marcado no se exporta.
+
+### 5. Exportar
+
+Pulsa **Exportar** (o Ctrl+E). Elige los formatos:
+
+- **PDF**: documento para compartir, con texto e imágenes en orden.
+- **Markdown**: texto con las imágenes enlazadas. Marca también PNG para que las imágenes viajen.
+- **TXT**: texto plano.
+- **SRT**: subtítulos sincronizados.
+- **PNG**: las imágenes sueltas.
+- **Agrupar los archivos en un ZIP**: lo mismo, en un solo archivo.
+- **Mostrar tiempos en los documentos**: agrega el minuto y segundo de cada frase.
+
+Los formatos que no tienen contenido (por ejemplo TXT sin texto) aparecen deshabilitados, con el
+motivo. La pantalla muestra la carpeta final y los archivos que se van a escribir antes de que
+pulses **Exportar**. **Cambiar carpeta** elige otro destino.
+
+ThunderCup nunca pisa lo que ya existe: si la carpeta ya existe, crea «nombre (2)». Al terminar,
+**Abrir carpeta** la muestra en el Explorador y **Nuevo video** vuelve al inicio.
+
+El PDF usa una sola tipografía. Los caracteres que no tiene (por ejemplo emojis o algunos
+idiomas asiáticos) salen como «?», y ThunderCup te avisa cuáles fueron.
+
+### Cambiar el tema
+
+El botón **Tema**, arriba a la derecha (o **Ctrl+K**), abre la lista: **Según el sistema**,
+**Claro**, **Oscuro**, **Azul noche** y **Alto contraste**. Mientras recorres la lista, con el
+teclado o el puntero, ves el tema al instante; **Entrar** o un clic lo deja y **Escape** vuelve al
+anterior. Se recuerda para la próxima vez. **Según el sistema** cambia solo cuando Windows cambia
+entre claro y oscuro. Cambiar de tema no interrumpe el video ni un proceso en curso. Los documentos
+exportados no cambian con el tema.
+
+El sonido del video sale por la salida de audio que Windows tenga como predeterminada, también si
+conectas o quitas unos audífonos con ThunderCup abierto.
+
+## Dónde queda cada cosa
+
+- **Programa:** `%LOCALAPPDATA%\Programs\ThunderCup`.
+- **Modelos de voz:** `%LOCALAPPDATA%\ThunderCup\modelos`.
+- **Archivos temporales de cada trabajo:** `%LOCALAPPDATA%\ThunderCup\trabajos`. ThunderCup los
+  limpia solo; los que queden de un cierre brusco se borran al abrir el programa de nuevo.
+- **Registro de actividad:** `%LOCALAPPDATA%\ThunderCup\registro`. Solo guarda etapas, tiempos y
+  códigos; no guarda el texto de tus videos ni las rutas de tus archivos.
+- **Lo que exportas:** la carpeta de destino (por defecto, Documentos\ThunderCup).
+
+Para llegar a `%LOCALAPPDATA%`, pega ese nombre en la barra de direcciones del Explorador.
+
+## Privacidad
+
+- Tus videos, textos e imágenes no salen de este equipo.
+- ThunderCup no envía estadísticas ni abre conexiones por su cuenta.
+- La única conexión es la descarga del modelo, y solo después de que aceptas verla y confirmarla.
+  Se comprueba que el archivo sea el esperado; si no coincide, se descarta.
+- Los archivos de video se tratan como datos: ThunderCup nunca ejecuta nada que venga dentro de
+  un video, de sus subtítulos o de lo que se dice en él.
+
+## Desinstalar
+
+En PowerShell, desde la carpeta descomprimida (o desde la carpeta instalada):
+
+    powershell -ExecutionPolicy Bypass -File instalar.ps1 -Quitar
+
+Esto borra el programa y los dos accesos directos. **No** borra tus modelos de voz ni tus
+documentos exportados. Si también quieres borrarlos, hazlo tú: `%LOCALAPPDATA%\ThunderCup` y la
+carpeta de destino.
+
+## Si algo no anda
+
+- **«Falta FFmpeg»**: la carpeta `bin`, junto a `ThunderCup.exe`, debe tener `ffmpeg.exe` y
+  `ffprobe.exe`. Si la borraste, vuelve a descomprimir el ZIP.
+- **«Falta el modelo de voz»**: descarga uno o elige uno de tu equipo, como se explica arriba. O
+  desmarca la transcripción y saca solo capturas.
+- **«El contenido no corresponde a un video…»**: el archivo no es un MP4, MOV, MKV o WebM de
+  verdad, aunque su nombre lo diga.
+- **«Este equipo no puede reproducirlo»**: igual puedes extraer texto e imágenes; solo falla la
+  vista previa.
+- **«No hay espacio suficiente»**: libera espacio en el disco donde está tu usuario y reintenta.
+- **No abre o se cierra al iniciar**: prueba abrir `ThunderCup.exe` directamente. Si tu antivirus
+  lo bloquea, revisa su cuarentena: el programa no está firmado.
+- **Si cierras la ventana a mitad de un proceso**, ThunderCup pregunta antes de cancelar y no
+  deja archivos a medias en la carpeta de destino.
+
+## Lo que ThunderCup no hace
+
+No graba pantalla ni cámara, no entiende el contenido del video más allá de pasar la voz a texto
+y detectar cambios de imagen, y no funciona con direcciones web. En videos de filmaciones,
+con cámara en movimiento, el método *Cambio visual* saca pocas imágenes o demasiadas: ahí
+conviene *Intervalo* o *Manual*.
+
+## Una nota sobre licencias
+
+El paquete incluye FFmpeg, y la compilación usada tiene licencia GPL. Este paquete está pensado
+para uso propio. Si lo vas a entregar a otras personas, hay que revisar antes esa licencia y las
+de los demás componentes, que están en `Inventario.md`.

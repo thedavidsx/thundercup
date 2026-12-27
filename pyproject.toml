@@ -1,0 +1,122 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "thundercup"
+version = "0.2.0"
+description = "Convierte videos locales en transcripciones, imágenes y documentos."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "PySide6-Essentials==6.12.1",
+    "PySide6-Addons==6.12.1",
+    "faster-whisper==1.2.1",
+    "numpy>=2.2,<3",
+    "opencv-python-headless==5.1.0.95",
+    "reportlab==5.2.0",
+]
+
+[project.gui-scripts]
+thundercup = "thundercup.bootstrap.main:main"
+
+[dependency-groups]
+dev = [
+    "bandit==1.9.4",
+    "import-linter==2.18",
+    "mypy==2.5.0",
+    "pip-audit==2.10.1",
+    "pre-commit>=4.3,<5",
+    "pyinstaller>=6.22.3",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "pytest-qt==4.5.0",
+    "ruff==0.17.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/thundercup"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "C4", "RET", "PTH", "RUF", "ANN", "N", "T20"]
+# RUF001-003: el español usa signos que la regla confunde con ASCII (· ×).
+# S404/S603: lanzar procesos es parte del producto; lo limita infrastructure/media/process.py
+# y lo vigila tests/architecture.
+ignore = ["RUF001", "RUF002", "RUF003", "S404", "S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S108", "ANN", "S311"]
+"tools/**" = ["T20"]
+"src/thundercup/presentation/**" = ["N802"] # Qt define los nombres de los métodos que se redefinen
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["faster_whisper", "onnxruntime", "reportlab", "reportlab.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+qt_api = "pyside6"
+markers = [
+    "media: usa FFmpeg y ffprobe reales",
+    "model: necesita un modelo de voz real instalado",
+]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["thundercup"]
+
+[tool.bandit]
+# B404/B603: igual que en Ruff; un único módulo puede lanzar procesos.
+skips = ["B404", "B603"]
+
+[tool.importlinter]
+root_package = "thundercup"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Las capas dependen hacia adentro"
+type = "layers"
+layers = [
+    "thundercup.bootstrap",
+    "thundercup.presentation | thundercup.infrastructure",
+    "thundercup.application",
+    "thundercup.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "El núcleo no conoce Qt, motores ni procesos"
+type = "forbidden"
+source_modules = ["thundercup.domain", "thundercup.application"]
+forbidden_modules = [
+    "PySide6", "cv2", "faster_whisper", "ctranslate2", "reportlab", "numpy",
+    "subprocess", "multiprocessing", "socket", "urllib", "http", "shutil", "tempfile", "os",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "La presentación no invoca motores ni procesos"
+type = "forbidden"
+source_modules = ["thundercup.presentation"]
+forbidden_modules = [
+    "cv2", "faster_whisper", "ctranslate2", "reportlab",
+    "subprocess", "multiprocessing", "socket", "urllib", "http", "shutil", "tempfile",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "La infraestructura no conoce la interfaz"
+type = "forbidden"
+source_modules = ["thundercup.infrastructure"]
+forbidden_modules = ["PySide6"]

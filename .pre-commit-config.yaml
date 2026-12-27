@@ -1,0 +1,26 @@
+# Comprobaciones rápidas antes de cada commit: uv run pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check --force-exclude
+        language: system
+        types: [python]
+      - id: formato
+        name: formato
+        entry: uv run ruff format --check --force-exclude
+        language: system
+        types: [python]
+      - id: arquitectura
+        name: contratos de importación
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: pruebas-unitarias
+        name: pruebas unitarias y de arquitectura
+        entry: uv run pytest -q tests/unit tests/architecture
+        language: system
+        pass_filenames: false
+        types: [python]

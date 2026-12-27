@@ -1,0 +1,584 @@
+# Decisiones técnicas
+
+Cada una dice qué se decidió, por qué y qué límite tiene. La más nueva va al final.
+
+## D1 · Fotograma visible y tiempo real
+
+Una captura en el instante *t* es el último cuadro cuya marca es ≤ *t*, que es lo que se ve al
+pausar ahí. Las marcas se leen de los paquetes con ffprobe, sin decodificar, y se restan al inicio
+del contenedor. No se supone una frecuencia constante. FFmpeg informa la marca del cuadro que
+entregó y se guarda esa. Tolerancia: ninguna respecto del cuadro elegido; la marca se trunca al
+milisegundo.
+
+Límite: el índice cuesta una lectura completa del archivo la primera vez.
+
+## D2 · Qué puede abrir FFmpeg
+
+Tres barreras independientes: el validador rechaza direcciones, rutas de red, dispositivos y
+firmas desconocidas; `-protocol_whitelist file` impide otros protocolos; `-format_whitelist
+mov,matroska,webm` impide listas HLS, DASH o concat. Una prueba levanta un servidor local y
+comprueba que no recibe pedidos.
+
+Límite: FFmpeg sigue decodificando formatos complejos con los permisos del usuario. No es un
+sandbox. Conviene mantenerlo actualizado.
+
+## D3 · Un solo módulo lanza procesos
+
+`infrastructure/media/process.py`, sin shell, con tiempo máximo, salida acotada y entorno mínimo.
+`tests/architecture` falla si otro módulo importa `subprocess`.
+
+## D4 · Límites iniciales
+
+| Límite | Valor | Motivo |
+|---|---|---|
+| Tamaño de imagen | 8192 × 4320 | Cubre 8K; más grande arriesga la memoria |
+| Duración | 12 h | Muy sobre el caso probado de más de una hora |
+| Sondeo | 30 s | Lee solo cabeceras |
+| Índice de marcas | 300 s | Recorre el archivo completo |
+| Un fotograma | 60 s | Un salto lento en 4K sigue bajo ese tiempo |
+
+Están en `infrastructure/media/limits.py`. Falta medirlos en un equipo Windows.
+
+## D5 · Dependencias
+
+`PySide6-Essentials` y `PySide6-Addons` en vez de `PySide6`, que agrega WebEngine y PDF sin uso.
+Versiones fijas y huellas en `uv.lock`.
+
+## D6 · Reproducción
+
+Qt Multimedia recibe solo archivos ya validados y siempre como archivo local. Su salida de
+diagnóstico se apaga porque escribe la ruta del video. Si el reproductor falla, la extracción
+sigue disponible: usa FFmpeg y no depende de él.
+
+Límite: el cuadro se dibuja en el hilo de la interfaz. Hay que medirlo con video 4K en Windows.
+Las opciones de protocolo de D2 no alcanzan a la copia de FFmpeg que trae Qt; ahí protegen la
+validación previa y que solo se aceptan contenedores MP4, MOV, MKV y WebM.
+
+## D7 · Cancelación y procesos
+
+Cada proceso tiene un vigilante que lo mata al vencer el plazo o al pedir cancelar, aunque nadie lea
+su salida. «Cancelado» se anuncia recién cuando el proceso ya no existe. En Windows además entra en
+un Job Object con tope de 4 GB: si ThunderCup cae, el sistema cierra lo que quede dentro, incluidos
+los hijos de lanzadores como los de Chocolatey.
+
+Límites: el Job Object se probó en Windows 11 en T06R (ver D13). No es un sandbox: el proceso
+conserva los permisos de lectura del usuario. En Linux, que es solo de desarrollo, una caída del
+programa puede dejar un FFmpeg terminando su tarea.
+
+## D8 · Carpeta de trabajo
+
+`%LOCALAPPDATA%\ThunderCup\trabajos\job-<id>`, con un candado que el sistema suelta si el
+programa muere. Al arrancar se borran solo las carpetas con ese nombre, con su marca y sin candado
+vivo. No se siguen enlaces. Se exige siempre un margen libre de 200 MB.
+
+| Límite | Valor | Motivo |
+|---|---|---|
+| Capturas por trabajo | 2000 | Una cada 5 s en casi 3 h; más no se revisa a mano |
+| Espacio estimado | 2 bytes por píxel y captura | Cota alta para PNG de cámara |
+
+Un trabajo cancelado o fallido conserva lo que alcanzó a obtener. «Reintentar» repite solo la tarea
+que no terminó.
+
+## D9 · Modelo de voz
+
+Se propone uno: `Systran/faster-whisper-small`, revisión `536b0662742c02347bc0e980a01041f333bce120`,
+486 MB, licencia MIT. El código guarda el tamaño y la huella de cada archivo, tomados de la API de
+Hugging Face el 26-dic-2026: SHA-256 para `model.bin` y huella de objeto de Git para los tres
+pequeños, que es lo que publica el sitio. Si algo no calza se descarta todo.
+
+La red se usa en un solo módulo (`infrastructure/transcription/download.py`), solo por HTTPS y solo
+después de que la persona acepta viendo modelo, tamaño, origen y carpeta. También puede elegir un
+modelo que ya tenga. Se le exige `tokenizer.json`, porque sin él el motor lo pediría por red.
+
+Límite: la descarga real **no se probó**, porque el entorno de desarrollo no llega a Hugging Face.
+Se probaron la verificación, la interrupción y la cancelación con un servidor simulado.
+
+## D10 · Transcripción
+
+faster-whisper en CPU int8, en un proceso aparte que se puede matar en cualquier momento, con tope
+de 6 GB y la mitad de los núcleos. FFmpeg prepara un WAV mono de 16 kHz alineado al inicio de
+reproducción, aunque el audio parta después que la imagen. El proceso de voz recibe muestras y no
+abre archivos multimedia, así que no usa la copia de FFmpeg de PyAV (con PyAV 19, además,
+faster-whisper 1.2.1 no puede leer archivos).
+
+El audio se lee en tramos de hasta 20 minutos cortados en un silencio, para no cargar un video largo
+en memoria. El idioma detectado en el primer tramo con voz se usa en el resto. No se arrastra el
+texto anterior como contexto: baja un poco la coherencia y evita repeticiones inventadas.
+
+Las pruebas usan el motor real con un modelo en miniatura que siempre dice la misma frase. Prueban
+la integración, **no la calidad del reconocimiento**.
+
+## D11 · Cambio visual
+
+FFmpeg entrega 4 muestras por segundo en gris, con 320 px en el lado mayor. Se comparan contra la
+última imagen tomada y se espera a que lo nuevo quede quieto dos muestras.
+
+| Umbral | Valor | Para qué |
+|---|---|---|
+| Diferencia de gris | 20 de 255 | Ignorar ruido de compresión |
+| Mancha continua | 0,35 % de la imagen | Un aviso de 300 × 70 en 720p pasa; un puntero no |
+| Suma de cambios | 2 % | Texto que cambia en varios sitios |
+| Zona casi siempre en movimiento | se ignora | Una cámara en la esquina no genera imágenes |
+| Filmación (10 % o más en movimiento) | una toma cada 10 s como mucho | Acotar video de cámara |
+| Volver a lo visto hace menos de 10 s | no cuenta | Al irse un aviso no se repite la pantalla |
+
+Medido el 26-dic-2026 en Linux, 2 núcleos, con videos sintéticos (`tools/measure_captures.py`):
+
+| Video | Esperadas | Encontradas | De más | Búsqueda | RAM |
+|---|---|---|---|---|---|
+| 9 láminas con cámara y puntero, 1080p, 180 s | 9 | 9 | 0 | 8,5 s | 115 MB |
+| 3 escenas con marcador que avanza, 720p, 30 s | 3 | 3 | 0 | — | — |
+| Puntero y aviso de 2 s, 720p, 24 s | 2 | 2 | 0 | — | — |
+| Paisaje filmado con paneo y un corte, 60 s | 2 | 2 | 11 | 3,0 s | 110 MB |
+
+Omisiones conocidas: cambios menores al 0,35 % (un número en una tabla), avisos de menos de medio
+segundo y lo que cambia dentro de una zona que ya venía moviéndose. Para filmaciones conviene
+Intervalo o Manual. En Híbrido se omite la cadencia que cae a 1,5 s o menos de un cambio. El filtro
+de repetidas compara solo con la imagen anterior, para no botar algo que vuelve más tarde. Falta
+calibrar con grabaciones reales.
+
+## D12 · Revisión
+
+Una captura se asocia al segmento que contiene su instante, con intervalos [inicio, fin). Si hay
+solapamiento manda el que comenzó más tarde. En una pausa queda sin voz. El borde azul marca la
+posición del video y la casilla marca inclusión: son estados separados.
+
+Una captura manual del mismo fotograma recupera la existente en vez de repetirla. La lista sigue al
+video hasta que la persona se desplaza, busca o corrige; «Volver al instante actual» lo retoma.
+
+La onda es el nivel real del audio en 134 tramos. Sin audio queda una barra de tiempo. Las
+miniaturas se cargan al dibujarse, con caché de 64 MB.
+
+Diferencias con la referencia 04: el video conserva 16:9 dentro del panel, así que ocupa algo más de
+alto que en el prototipo, que recortaba la imagen.
+
+## D13 · Revisión en Windows (T06R)
+
+**Job Object.** Probado en Windows 11: cancelar, vencer el plazo y cerrar la ventana no dejan
+FFmpeg ni el proceso de voz; si el programa cae de golpe, el sistema cierra al auxiliar y a su hijo.
+Se corrigió un fallo real: el vigilante mataba solo al proceso, no a su árbol. Un hijo que comparte
+la tubería de salida la mantenía abierta y cancelar quedaba esperando hasta que él terminara (131 s
+en la prueba). Ahora el vigilante suelta el Job, que mata todo el árbol, antes de matar al proceso.
+
+Límite: el proceso entra al Job después de crearse. Un lanzador nativo que cree a su hijo antes de
+eso lo deja fuera. `cmd /c ping` lo intenta en milisegundos y quedó contenido en 8 de 8 intentos,
+pero no es una garantía. Cerrarla exige crear el proceso suspendido, y no se hizo.
+
+**Registro (S09).** `ProcessVideo` registra `job_started`, `task_failed` y `job_ended` con el id
+del trabajo, el código (`ok`, `cancelled` o el código del error) y los milisegundos. Va por el
+puerto `JobJournal` y se escribe en `registro/thundercup.log` de la carpeta de datos: tres archivos
+de 256 KB como máximo, solo lo que emite «thundercup». Si la carpeta no se puede escribir se sigue
+sin registro. Si el trabajo falla con algo imprevisto queda `unexpected` y el error sigue su curso.
+
+**Carpeta de destino.** Se recuerda en `preferencias.json` por el puerto `FolderMemory`. Se acepta
+solo si es absoluta, local y existe; si no, se usa la de Documentos. El archivo es un dato sin
+confianza.
+
+**SaveFrame.** Sin consumidor desde T02: se retiró con su prueba, y sus casos de tiempo real, VFR
+y rotación pasaron a `AddCapture`. `AtomicFileWriter` y el puerto `FileWriter` se mantienen: los
+usará la exportación (S06, T07 y T08) y tienen sus propias pruebas.
+
+**Otros.** `measure_captures.py` mide la memoria en Windows con `psapi`. `screenshots.py` tiene
+`--demo`, que genera un video y un guion sintéticos y usa un destino neutro para no mostrar la
+carpeta real de la persona.
+
+## D14 · Exportación de documento (T07a)
+
+**Qué se exporta.** `build_document` congela la selección: segmentos con su texto corregido (los
+corregidos a vacío se omiten) y solo capturas incluidas. Cada captura va bajo el segmento que la
+contiene (D12); las que caen en una pausa van solas, en orden cronológico. TXT, SRT y Markdown
+salen del mismo documento; las imágenes se copian tal cual a `imagenes/NNN_mm-ss.png`.
+
+**Publicación (S06).** Se escribe en `.thundercup-*` dentro del destino y se publica con un solo
+`rename` de la carpeta. Si el nombre existe (carpeta, archivo o enlace) usa «nombre (2)»; nunca
+pisa. El nombre sale de `safe_name`: conserva tildes y ñ, cambia `<>:"/\|?*` y controles, quita
+puntos y espacios finales y marca los reservados de Windows (`CON`, `aux.final`, `COM1`…).
+
+**Fallos parciales.** Cada formato tiene su punto de retorno: si falla, se deshace solo él y se
+publican los demás; el resultado lista qué falló y con qué código. Si fallan todos, se descarta la
+carpeta temporal y no queda nada. Las imágenes se escriben primero: si no se publican, o no se
+pidió PNG, el Markdown no las enlaza (no deja enlaces rotos).
+
+**Escapes.** Markdown antepone «\» a todo carácter con significado y rompe `://`, así que
+`<script>`, `![x](y)` y `-->` salen como texto. El SRT no tiene escape: cambia `-->` por «→» y
+`<`/`>` por «‹»/«›», y se lee de vuelta antes de publicarse; nunca sale vacío.
+
+**Manifiesto.** Ruta relativa, tamaño y SHA-256 de cada archivo, calculados sobre lo ya escrito.
+No se escribe un archivo de manifiesto en la carpeta.
+
+Límites: el texto del SRT cambia visualmente en esos tres signos. Los nombres de imagen llevan el
+tiempo aunque «Mostrar tiempos» esté apagado (es parte del nombre pedido; el texto del Markdown no).
+Si el programa cae a mitad, puede quedar una `.thundercup-*` en el destino: no hay recuperación
+todavía. La carpeta publicada conserva el permiso privado de `mkdtemp` en Linux. Sin pantalla
+(T08) ni PDF y ZIP (T07b): el caso de uso está conectado en `bootstrap` pero sin consumidor.
+
+## D15 · PDF y ZIP (T07b)
+
+**PDF.** ReportLab 5.2.0 con Vera y Vera Bold incrustadas (subconjunto). Título, cada segmento
+(con su tiempo si «Mostrar tiempos» está activo) y sus capturas debajo, en orden, y «Página N» al
+pie. Las imágenes se reducen a 1280 px de ancho como máximo y se guardan como JPEG calidad 82; no
+llevan pie de foto salvo el tiempo: con «Mostrar tiempos» activo, cada imagen lleva debajo su
+tiempo `[mm:ss]` en tamaño chico, pegado a ella al cambiar de página (`KeepTogether`); apagado no
+lleva nada. Una galería sin texto trae el título y, con tiempos, solo esos tiempos. El texto del video se
+escapa antes de entrar a un párrafo (`<`, `>`, `&` salen como texto). Los caracteres sin glifo en
+Vera (CJK, emojis, controles) se cambian por «?» y el resultado trae un `ExportWarning` con
+ellos (hasta 20). El PDF lleva sus imágenes dentro: no depende de que se pidan los PNG. Se
+genera con `invariant`: sin fecha ni identificador al azar.
+
+**ZIP.** Se arma al final, con la lista explícita de lo que los otros formatos dejaron escrito en
+la carpeta temporal (`StagedExport.written()`), en orden alfabético, rutas relativas validadas con
+`is_safe_part`, fecha 1980-01-01, sistema de origen y permisos fijos y deflate nivel 6. Por
+construcción no puede traer el video, imágenes descartadas ni registros: nunca pasan por esa
+lista. Un formato que falló y se deshizo tampoco entra. El ZIP solo, sin otro formato, falla con
+`EXPORT_EMPTY`. Dos ZIP de la misma selección son idénticos byte a byte (con el mismo zlib).
+
+Límites: el contenido del ZIP y de cada imagen pasa por memoria (el puerto trabaja con `bytes`);
+con 2000 capturas grandes puede ser mucho. Los avisos de glifos no tienen pantalla aún (T08).
+La identidad byte a byte se probó en la misma máquina y versión de zlib. **No hay lector de PDF
+en el entorno** (`PySide6.QtPdf` no viene): las pruebas leen el texto con un extractor mínimo en
+`tests/support/pdf_text.py` que solo entiende lo que escribe ReportLab; no se pudo renderizar una
+página como imagen (ver informe).
+
+## D16 · Pantalla Exportar y flujo completo (T08)
+
+**Qué se ofrece.** Los formatos salen de lo que hay hoy, ya congelado (`summarize`): TXT, SRT y
+Markdown piden texto no vacío; PNG pide capturas incluidas; PDF siempre; el ZIP solo si hay otro
+formato elegido. Lo que no sirve queda desmarcado y deshabilitado con su motivo, no se ofrece. Un
+Markdown de pura galería quedaría con solo el título, así que también pide texto. Sin texto ni
+capturas incluidas no se puede entrar a elegir: la pantalla lo explica.
+
+**Antes de escribir.** La pantalla muestra la carpeta final, los archivos que quedarían y los avisos:
+Markdown sin PNG (sale sin imágenes), nombre ya existente («nombre (2)») y destino que se creará. Los
+nombres de archivo salen de `ExportDocument.file_name`, el mismo que usan los exportadores; una
+prueba compara la vista previa con el manifiesto real. El nombre final se consulta fuera del hilo
+gráfico (`OutputFolder.plan`). Puede cambiar entre la vista previa y la exportación si otro programa
+crea una carpeta en ese lapso: manda el resultado, que dice el nombre real.
+
+**Destino.** `DestinationFolder.stage` crea la carpeta elegida y las que le falten. Si la
+exportación no publica nada, deshace solo lo que creó y solo si quedó vacío. Un archivo o una ruta
+relativa en su lugar siguen siendo `DESTINATION_NOT_WRITABLE`. «Editable» es el botón *Cambiar
+carpeta* con el selector del sistema; no se escribe la ruta a mano (menos superficie de validación).
+Cambiarla sirve también para Configurar: es la misma carpeta recordada.
+
+**Imágenes.** Si la primera imagen falla, ya no queda `imagenes/` vacía: `write` quita la carpeta que
+alcanzó a crear.
+
+**Segundo plano y cancelación.** `BackgroundTasks`. Se puede cancelar entre formatos y antes de leer
+cada imagen (PNG y PDF las leen una a una); no dentro de un formato monolítico, como armar el PDF o
+el ZIP. Cancelado, no se publica nada. Mientras corre solo se puede estar en Exportar y al cerrar
+la ventana se pregunta: lo exportado es una copia congelada y nada cambia a mitad.
+
+**Resultado.** Exportar bien marca los cambios como guardados; si salió solo una parte, no. El
+reintento repite toda la selección en una carpeta nueva y la ya guardada no se toca: el ZIP de un
+reintento parcial no podría empaquetar lo que otro intento publicó. Los avisos de caracteres sin
+glifo del PDF se muestran tal cual (texto sin confianza, como texto plano).
+
+**Registro (S09).** `export_started`, `export_format_failed` y `export_ended` con el id del trabajo,
+el código (`ok`, `partial`, `cancelled` o el del error) y los milisegundos. Ni texto, ni título, ni
+rutas: pasa por el mismo `JobJournal`.
+
+Límites: no se midió en un equipo con OneDrive redirigiendo Documentos ni con un destino de red. Las
+capturas de pantalla las genera `tools/screenshots.py` con un destino neutro que no se escribe; la
+exportación real de esas capturas va a una carpeta temporal. «Abrir carpeta» usa `QDesktopServices`
+y no se probó que Explorer se abra (la prueba comprueba la dirección que se le entrega).
+
+## D17 · Tema claro fijo e icono (T08R)
+
+**Tema.** La aplicación usa siempre su tema claro. `apply_light_theme` (en `themes/palette.py`) fija
+el esquema de color de Qt en claro y una paleta construida con los tokens de `docs/guia_ui.md`, para que
+lo que el stylesheet no pinta (diálogos, menús, menú contextual, desplegables) no tome los colores
+del sistema. El stylesheet agrega reglas explícitas para `QMenu` y los diálogos. La paleta se aplica
+en `configure_application`, antes del stylesheet.
+
+**Prueba.** `tests/unit/test_theme.py` simula Windows en modo oscuro, configura la aplicación,
+dibuja el diálogo, los menús y el desplegable, y mide el contraste real de los píxeles (mínimo 4,5:1;
+3:1 para ítems deshabilitados, que la norma no exige). Otra prueba reproduce la falla original y
+comprueba que la medición la detecta.
+
+**Icono.** `ThunderCup.ico` vive en `presentation/resources` y se asigna a la aplicación. El
+identificador de Windows es `ThunderCup.ThunderCup.1` y se define antes de crear la ventana.
+
+Límites: la ayuda emergente real no se muestra en pruebas sin puntero; se mide su paleta. El icono
+en la barra de tareas y el modo oscuro real de Windows no se vieron en el escritorio: se comprobó el
+identificador por API y el modo oscuro simulado. Los diálogos que dibuja Windows (selector de
+carpeta) siguen su propio tema.
+
+## D18 · Paquete de Windows, inventario y guía (T09a)
+
+**Receta.** PyInstaller 6.22.3 en modo carpeta (`packaging/thundercup.spec`), sin UPX: dos análisis y
+un solo `COLLECT`, así que `ThunderCup.exe` (sin consola) y `thundercup-voz.exe` (con consola, porque
+escribe sus líneas por la salida estándar) comparten `_internal/`. La interfaz y el proceso de voz
+se excluyen mutuamente del análisis de cada uno; la carpeta final trae lo de ambos. FFmpeg y ffprobe
+no están en la receta: `tools/build.py` los copia a `bin/` desde los que `locate_binaries` ya
+encuentra (resuelve un lanzador de Chocolatey si hace falta) y no se versionan. La prueba de humo
+descubrió dos archivos que PyInstaller no copiaba y que la receta ahora agrega: las fuentes Vera del
+PDF y el modelo de detección de voz (Silero). Sin ellos fallaban la exportación a PDF y la
+transcripción dentro del ejecutable.
+
+**Instalación por usuario.** `instalar.ps1` copia a `%LOCALAPPDATA%\Programs\ThunderCup` y crea
+`ThunderCup.lnk` en el escritorio y el menú Inicio del usuario; no escribe fuera de su perfil y
+`ThunderCup.exe` declara `asInvoker`. `-Quitar` borra solo esa carpeta y los accesos; se niega a
+borrar o a pisar una carpeta que no tenga `ThunderCup.exe`, `thundercup-voz.exe` y `_internal`.
+No toca `%LOCALAPPDATA%\ThunderCup` (modelos) ni Documentos. Avisa si se ejecuta como administrador.
+
+**Prueba de humo** (`tools/build.py --probar`). Entorno sin Python, uv ni FFmpeg en el `PATH` y
+datos de usuario en una carpeta temporal: comprueba el contenido del paquete, que `bin/` corre,
+que `thundercup-voz.exe` transcribe con el modelo sintético, que el instalador instala, que la
+ventana de `ThunderCup.exe` instalado abre (título y tamaño de la principal, no un aviso), que
+`-Quitar` deja intactos los modelos, y que el ZIP no está dañado.
+
+**Auditoría.** `tools/audit.py` reemplaza el paso que tenía `check.py`; ambos lo comparten. Acepta
+solo CVE-2026-137940 (pillow 13.0.0, sin corrección publicada al 27-dic-2026) con su motivo escrito
+en el propio archivo y en `docs/inventario.md`; una prueba exige que toda excepción tenga motivo y
+aparezca en el inventario.
+
+**Inventario.** `docs/inventario.md`; una prueba lo compara con `uv.lock` (paquetes que cuelgan del
+producto en Windows, con versión). Queda registrado que FFmpeg de `bin/` es GPL y que las
+bibliotecas de PyAV traen `libx264` y `libx265` (GPL): el paquete es para uso propio.
+
+Límites: **no se probó en un usuario estándar real ni en un equipo sin Python y sin las
+herramientas de desarrollo**; la prueba se hizo en el equipo de desarrollo con un entorno limpio
+de `PATH`. No se probó procesar ni exportar un video con el ejecutable (la prueba de humo no maneja
+la interfaz); la exportación a PDF solo se comprobó indirectamente: viaja Vera, y la prueba de
+exportación del código corre fuera del ejecutable. El ejecutable no está firmado: Windows
+SmartScreen o un antivirus pueden advertir. La captura de la ventana usa `PrintWindow`: salen
+márgenes sin dibujar a la derecha y abajo que no son de la aplicación. El ZIP pesa unos 279 MB;
+la voz arrastra módulos que no usa (pytest, setuptools, rich) porque el análisis los encuentra:
+no se excluyeron para no arriesgar la carga del motor. PyInstaller queda como `>=6.22.3`
+(lo escribió `uv add`); la versión exacta y las huellas las fija `uv.lock`.
+
+## D19 · Línea de tiempo en los documentos y ventana ajustada (T10)
+
+**PDF.** Con «Mostrar tiempos» el tiempo es la viñeta del párrafo (azul de la acción, Vera de cifras
+iguales) y la sangría de la columna del texto la fija el ancho de `00:00` o `00:00:00` más 10 pt.
+ReportLab dibuja la viñeta en la primera línea y parte el párrafo entre páginas conservando la
+sangría, así que un segmento largo no pierde su columna ni se repite el tiempo. Las imágenes van en
+la columna del texto (tabla de una celda con relleno izquierdo) y su tiempo debajo, juntos entre
+páginas. Apagado no hay columna: texto e imágenes usan todo el ancho. Se quitaron los corchetes.
+
+**TXT** `tiempo␣␣texto`, con ajuste a 88 columnas y las líneas siguientes sangradas bajo el texto.
+Apagado, el texto va sin ajuste. **Markdown**: el tiempo en su propio párrafo, `**00:01**`, y el
+texto en el siguiente; un salto simple se junta en una línea en varios visores, por eso no se usa.
+
+**Hora.** `build_document` recibe la duración del video (`duration_ms`) y usa hora si es de una hora
+o más, igual que Revisar. Antes dependía de lo último exportado. El SRT no cambia.
+
+**Ventana.** `place()` (en `presentation/views/window_placement.py`) abre en 1440 × 960; si no cabe en
+el área útil de la pantalla (menos 48 px de marco) se ajusta, se centra y se maximiza. Tamaño,
+posición y maximizado se guardan al cerrar en `preferencias.json` (clave `window`, puerto
+`WindowMemory`) y se leen como dato sin confianza: lo mal formado o fuera de rango se descarta, y una
+posición sin la barra de título a la vista (monitor que ya no está) vuelve al centro de la principal.
+`MainWindow.show_placed()` lo aplica; `show()` y las capturas siguen en 1440 × 960 fijo.
+
+Límites: el PDF no se vio dibujado (no hay lector); la columna se comprobó leyendo las posiciones del
+PDF. 48 px de marco es una estimación para Windows 11; no se midió en un 1366 × 768 real ni con
+varios monitores. El tiempo de TXT ajustado a 88 columnas no mide ancho de caracteres anchos (CJK).
+
+## D20 · Modelo preciso, frases completas y palabras propias (T11)
+
+**Modelos.** Dos, ambos MIT y con revisión fija: *Precisa* (recomendada), `faster-whisper-large-v3-turbo`
+rev `0a363e91…`, 1,6 GB; y *Liviana*, `faster-whisper-small`, 486 MB. Cada archivo se verifica con su
+huella (sha256 el grande; huella de objeto de Git los pequeños) y solo se publica si todo coincide; una
+descarga alterada se descarta. Los modelos de 128 bandas (large-v3 en adelante) necesitan
+`preprocessor_config.json`: sin él el motor supone 80 y transcribe mal sin avisar, así que
+`is_model_folder` lo exige cuando `config.json` trae 100 idiomas o más. Elegir un modelo propio se hace
+con su `model.bin` (el selector de carpetas no muestra archivos); se usa la carpeta que lo contiene y,
+si no sirve, la fila dice qué le falta. La velocidad por minuto de audio solo se muestra si este equipo
+la midió en una transcripción real (≥ 60 s), por modelo.
+
+**Frases completas.** El motor entrega palabras con tiempos (`word_timestamps`) y `group_phrases`
+(dominio, pura) las junta: corta en punto, pregunta o exclamación (no en «Sr.», «Dra.»…), en pausas de
+1,2 s o más y, si no hay otra, en una coma o pausa menor antes de 220 caracteres o 18 s. Unidas con
+`"".join` dan exactamente el texto del motor: no cambia, agrega ni quita palabras. Si las palabras de un
+segmento no suman su texto, el segmento pasa entero.
+
+**Palabras propias.** «Nombres y palabras del video» (opcional, vacío por defecto, 200 caracteres) viaja
+a `hotwords`, que en faster-whisper 1.2.1 llega al prompt de **todas** las ventanas (`initial_prompt` solo a
+la primera si no hay continuidad). No se registra y viaja en un archivo `voz.json` junto al audio, que se
+borra al terminar, no por la línea de comandos. El presupuesto del motor (223 fichas) se respeta con
+`fit_prompt`: se recortan los nombres, nunca un ejemplo de estilo.
+
+**Idioma.** Si la persona lo eligió, se usa. En Automático se detecta con hasta 4 tramos de voz, no con
+los primeros 30 s: una reunión puede empezar con silencio o música.
+
+**Ejemplo de estilo y continuidad: qué se midió y qué se decidió.** `tools/measure_voice.py` (`medir-voz`)
+lee con la voz de Windows un texto propio de ~8 min (1215 palabras, 107 comas, 73 puntos, 4 preguntas) y
+compara modelos y ajustes: *actual* (sin nada), *estilo* (ejemplo bien puntuado en `hotwords`), *continuidad*
+(`condition_on_previous_text` con guardia contra bucles y texto sobre silencio, que re-transcribe el tramo
+sin contexto) y combinaciones.
+Con la voz limpia todo puntúa casi perfecto (la prueba no distingue); con ruido blanco a 10 dB la precisa
+*actual* pierde puntos (79 %) y la *continuidad* los recupera (100 % comas y puntos, error por palabra
+2,3 % → 0,7 %, +24 % de tiempo). El *estilo* mejora la puntuación pero subió el error por palabra en las dos
+corridas (+0,8 y +0,9 puntos) y, junto con la continuidad, dio un 5,3 % en la corrida limpia; con la
+liviana empeoró. **Por eso: continuidad solo con la precisa; ejemplo de estilo apagado** (el código sigue
+disponible: `WhisperTranscriber(style=True)`). El ejemplo nunca apareció en la salida, ni con silencio
+ni con música (`example_echoes` y filtro de eco de 6 palabras seguidas).
+Memoria medida (proceso completo): precisa ~1,9 GB, liviana ~0,9 GB, bajo el límite de 6 GB.
+Tiempo en este equipo (4 hilos): precisa ~54 s y con continuidad ~68 s por minuto de audio; liviana
+~22 s.
+
+**Copiar para una IA.** `build_ai_text`: párrafos de frases completas, `[mm:ss]` al inicio de cada uno,
+sin imágenes, con las correcciones de Revisar, solo al portapapeles.
+
+**Segunda vuelta, tras la revisión.**
+1. *Palabras al volver a transcribir un tramo.* `_redo` abre 0,5 s antes y cierra 0,5 s después del tramo
+   dudoso, pero ese margen es solo contexto para el motor. Ahora entrega cada palabra una vez: se quedan las
+   cuyo centro cae desde el inicio del tramo y las que empiezan antes de su fin; la que queda partida en
+   el fin entra entera y se retoma donde ella termina. Antes salían `p9 p9` y `p16 p16`. Se prueba con un motor
+   simulado que oye también las palabras cortadas en los bordes, con el bucle al inicio, al medio y al final,
+   y con el fin del bucle en medio de una palabra (con el filtro antiguo esas pruebas fallan).
+2. *Carpeta propia que es un modelo del catálogo.* `recognize()` compara tamaño y huella (SHA-1 de objeto
+   de Git) de los archivos pequeños y el tamaño de `model.bin`; no lee 1,6 GB. Si coincide, la carpeta recibe
+   el nombre, la clave (`precise`/`small`), la velocidad y los ajustes del modelo del catálogo. Límite: un
+   `model.bin` distinto del mismo tamaño pasaría por bueno; la carpeta es de la persona, no una descarga. Las
+   demás carpetas siguen igual.
+3. *Arranque con puntuación.* La continuidad copia el estilo de lo anterior: si el primer tramo sale sin
+   comas, podría arrastrarlo. Ajuste *continuidad+arranque*: el ejemplo va como `initial_prompt` solo en la
+   primera ventana y cada vez que se retoma sin contexto, **nunca en `hotwords`** (las palabras propias siguen
+   en `hotwords`, sin ejemplo). Medido solo con la precisa y el audio con ruido: error 0,6 % frente a 0,7 % de
+   la continuidad sola (sube 0 puntos, límite 0,5), 100 % de comas y puntos en ambos, y el ejemplo no aparece
+   en la salida ni en silencio ni en música. **Queda activo para la precisa.** Límite: este audio ya puntúa
+   bien desde el principio, así que no muestra el beneficio; solo muestra que no estorba.
+4. *Comparar con un video propio.* `medir-voz --comparar VIDEO_O_AUDIO --fragmento inicio:largo --salida
+   CARPETA` (máximo 3 min): sin referencia, transcribe el tramo con la precisa en *actual*, *continuidad* y
+   *continuidad+arranque* y deja `comparacion.txt`. Extrae el tramo a una carpeta temporal que borra; no imprime
+   el texto; `--modelo CARPETA` acepta una carpeta propia solo si `recognize()` la reconoce como la precisa.
+   Lo corre cada persona con su propio material; se probó con el audio de prueba del repositorio y el modelo en miniatura.
+5. *Campo de nombres:* a todo el ancho, debajo de su etiqueta.
+
+**Estado del criterio de puntuación:** cumple en audio sintético; la prueba con habla real está en D22.
+
+**Límites.** (1) La voz es sintética y limpia: no hay habla humana real, y no se usó ningún video de
+una persona. Las diferencias de ≤ 1 punto de error por palabra, con una sola corrida por celda y solo 4
+preguntas, no son concluyentes. (2) La comparación con ruido no corrió con *estilo+continuidad* ni
+con silencio y música (esos controles solo corrieron en la limpia, y dieron 0 palabras en todos los ajustes).
+(3) El modelo sintético de las pruebas está en miniatura (solo inglés) y no valida tiempos ni calidad:
+la parte por palabras se prueba con un motor simulado. (4) Solo se midió en un equipo (4 hilos); el
+modelo preciso no se probó con menos RAM, y el audio medido dura 8 minutos, no horas.
+(5) Si con habla real la puntuación sigue floja, el siguiente paso sería un restaurador de puntuación
+local aparte: no se agregó ninguna dependencia ni se inventan comas con reglas.
+
+## D21 · Temas y salida de audio (T12) — reemplaza el tema claro fijo de D17
+
+**Un tema es un conjunto de valores.** `Theme` agrupa todos los colores y `themes/catalog.py` define
+los cinco casos: Según el sistema (Claro u Oscuro según Windows), Claro, Oscuro, Azul noche y Alto
+contraste. Es el único archivo de `presentation` con colores: `tests/architecture/test_theme_colors.py`
+falla ante un `#hex`, `rgb()`, nombre de color, `QColor` con números o `Qt.GlobalColor` que no sea
+`transparent`. `tokens.py` quedó con medidas y tipografías. Agregar un tema es agregar un `Theme`.
+
+**Cómo lo toman las vistas.** Stylesheet y paleta salen del tema (`stylesheet(theme)`,
+`build_palette(theme)`); lo dibujado a mano consulta `active.current()` al pintar y los iconos se rehacen
+con `follow_theme`. Cambiar de tema reemplaza paleta y stylesheet y repinta: no crea ni destruye
+ventanas, así que video, revisión y procesos siguen (hay pruebas con el video reproduciéndose, con un
+proceso en curso y en Exportar). La flecha del desplegable ahora se dibuja en `ComboBox` (`arrow.svg` tenía
+un color fijo y se quitó). `logo.svg` es la marca y conserva sus colores; se lee sobre los cuatro fondos.
+
+**Elegir y recordar.** `ThemeViewModel` separa lo *elegido* de lo *que se ve*: `preview` muestra sin
+guardar, `commit` deja y guarda, `cancel` vuelve. La lista de la cabecera (`ThemePicker`, un `QMenu`)
+llama `preview` con cada ítem resaltado (teclado o puntero), `commit` con Entrar o clic y `cancel` al
+cerrar sin elegir. `Ctrl+K` la abre. Se guarda como clave `theme` en `preferencias.json` (puerto
+`ThemeMemory`), dato sin confianza: lo desconocido, dañado o de más de 32 caracteres cae a Claro. «Según el
+sistema» suelta el esquema de color que la aplicación fija con los demás temas (para que diálogos y barra
+de título de Qt coincidan) y escucha `colorSchemeChanged`; se suelta aunque los colores coincidan, porque
+fijado Qt no avisaría cuando Windows cambie.
+
+**Contraste.** Texto 4,5:1; 7:1 en Alto contraste; deshabilitado 3:1; foco, selección, borde de casilla y
+onda 3:1. `test_themes.py` (unit) comprueba cada par de valores. `tests/e2e/test_themes.py` dibuja la
+ventana real en los seis casos (Según el sistema con Windows oscuro y claro, más los cuatro temas) y mide
+los píxeles de cada texto visible de las cuatro etapas, de la pantalla de procesamiento, de un catálogo de
+estados que las etapas esconden (avisos, errores, deshabilitados), del diálogo, los menús y el
+desplegable. Contraste de un texto: el color más frecuente de su rectángulo (fondo) contra el más lejano
+a él. Encontró un fallo: el texto de ayuda de los campos salía a 4,38:1 en oscuro; se fijó
+`placeholder-text-color`. Otra prueba exige que foco, etapa actual, casilla marcada, segmento activo,
+captura actual y captura excluida cambien la **luminancia** (≥ 3:1 en al menos 15 píxeles), no solo el tono.
+
+**Cambios en Claro** (necesarios para cumplir): foco `#F59E0B` (2,1:1 sobre blanco) → `#B45309`; texto
+deshabilitado de botones `#8A979F` (2,8:1) → `#6B7C86`; botón principal deshabilitado ya no es blanco sobre
+celeste (2:1); la hora sobre las capturas es opaca (antes 79 %), para no depender de la imagen. Fuera de
+la medición: el borde punteado de la zona de arrastre (decorativo; se reconoce por su texto y su botón).
+
+**Salida de audio.** *Causa:* `QAudioOutput(self)` toma la salida predeterminada al crearse y no la sigue;
+`setDevice` con un dispositivo nulo la resuelve en ese instante. Se comprobó con las dos salidas reales
+de este equipo, **no** cambiando la predeterminada de Windows con la aplicación abierta (no se automatiza).
+*Corrección:* `AudioRoute` (`components/audio_route.py`) compara la salida con la predeterminada al abrir un
+video, cuando `QMediaDevices.audioOutputsChanged` avisa y cada vez que se va a reproducir; si difieren,
+`setDevice`. No toca volumen ni posición (probado con el reproductor real). Sin salidas no hace nada: el
+video sigue sin sonido ni error. Pruebas con dispositivos simulados (conectar, quitar, cambiar sin aviso,
+ninguno, volver).
+
+**Límites.** La escucha real se prueba a mano; si Windows cambia la predeterminada sin que Qt avise, se
+corrige recién al reproducir (no se pudo comprobar si la lista de salidas de Qt puede quedar
+desactualizada). Los diálogos que dibuja Windows (selector de carpetas) siguen su tema; el cambio real de
+Windows a oscuro se simuló, no se vio en el escritorio. Cambiar de tema tarda unos 260 ms con todas las
+etapas cargadas (unos 4 ítems por segundo al recorrer la lista). Los documentos exportados no cambian.
+
+## D22 · Puntuación sostenida e instalador 0.2.0 (T13)
+
+**Qué pasaba.** Con habla real de 3 min y el modelo preciso, la *continuidad* sola dejó 0 comas y 0
+puntos (la *actual*, 23 y 5): copia el estilo de lo anterior y, sin ejemplo, deja todo sin signos. Con
+el ejemplo al arrancar y al retomar dio 20 comas y 44 puntos. Quedaban dos huecos: faster-whisper 1.2.1
+descarta el contexto por dentro cuando una ventana sale con temperatura mayor que
+`prompt_reset_on_temperature` (`prompt_reset_since = len(all_tokens)`), y desde ahí el texto puede seguir
+sin signos hasta el próximo corte de 20 min; y un idioma sin ejemplo quedaba con la continuidad sola.
+
+**Se eligió vigilar y reintentar, no repetir el ejemplo cada N minutos.** Dar el ejemplo cada pocos
+minutos deja hasta N minutos secos y corta la continuidad aunque todo vaya bien; vigilar no cuesta nada
+mientras el texto puntúa. `domain/punctuation.py` (puro) retiene lo dicho desde la última frase cerrada
+(`.`, `?`, `!` o `…` en el texto de un segmento) y avisa cuando ya son ≥ 60 s de habla con ≥ 100
+palabras sin un solo signo final. Con habla bien puntuada nunca retiene más de un segmento.
+
+**El reintento** (`Voice._retry`) vuelve a transcribir ese tramo una sola vez, con contexto y con el
+ejemplo como `initial_prompt` (igual que al arrancar), y conserva la versión con más signos finales
+(luego, más comas y similares) siempre que tenga entre el 80 % y el 125 % de las palabras de la
+original: una segunda versión que pierde o inventa palabras no gana por puntuar más. Después
+la transcripción sigue desde el final del tramo con una llamada nueva, que también arranca con el
+ejemplo. Un tramo se reintenta una vez; el reintento no se vigila a sí mismo.
+
+**Sin palabras repetidas ni perdidas.** El reintento usa las mismas reglas que el reproceso de un bucle
+(D20, segunda vuelta): `_listen` abre 0,5 s antes y cierra 0,5 s después solo como contexto, se quedan las
+palabras cuyo centro cae desde el inicio del tramo y las que empiezan antes de su fin, la que queda
+partida en el fin entra entera y se retoma donde ella termina (si gana la versión original, se
+retoma en su último fin). Se probó con 12 min de habla simulada: salen exactamente las 1440 palabras.
+
+**Un hablante sin pausas no provoca reintentos sin fin.** Si el reintento no mejora nada, el próximo
+tramo que se mira exige el doble (60, 120, 240… s); una frase cerrada o un reintento que mejora
+vuelven a 60 s. Con un motor que nunca puntúa, 12 min dan 7 llamadas (3 reintentos, de 72, 133 y 253 s) y
+el motor lee 1,6 veces el audio. Peor caso del diseño: cada tramo de al menos 60 s se lee dos veces. Cancelar sigue siendo matar el proceso de voz (D7, D10): los reintentos viven dentro de
+él, y una prueba con el proceso real y un motor lento lo cancela en menos de 5 s aunque esté
+reintentando.
+
+**Nunca continuidad sin ejemplo.** `Voice` solo usa continuidad si el idioma tiene ejemplo
+(`example_for`: es, en, pt) y el ejemplo va en alguna parte (al arrancar o en las palabras propias).
+Sin ejemplo se transcribe como *actual*: ventana a ventana, sin contexto, con las palabras propias en
+`hotwords`. El idioma se decide en el proceso de voz, porque en Automático solo se conoce al detectarlo.
+`medir-voz` ya no tiene el ajuste *continuidad* (sería otro nombre para *actual*).
+
+**Instalador 0.2.0.** `pyproject.toml`, `uv.lock` y `thundercup.__version__` dicen 0.2.0 (una prueba
+exige que coincidan con el inventario y la guía). `tools/build.py --probar` ahora también instala la
+versión anterior que haya en `dist/` (o `--desde ZIP`), deja preferencias y un modelo de esa versión,
+instala la nueva encima y exige que lo instalado sea idéntico, archivo por archivo, al paquete nuevo
+y que preferencias y modelos queden idénticos. Además la prueba de humo del proceso de voz hablaba
+el protocolo de antes de T11 (`"auto" "2"`, líneas `segment`) y ya no funcionaba: se corrigió y ahora
+usa los ajustes del producto (continuidad y ejemplo de arranque). Una prueba lee lo que escribió la 0.1.0
+(`output_dir`, `speech_model_folder`, la carpeta propia del modelo liviano) con el código nuevo.
+
+**Medición** (`medir-voz`, precisa, voz de Windows con ruido a 10 dB, 8 min, mismo audio antes y
+después): error por palabra 0,6 % en las dos; comas, puntos y preguntas iguales (100 %, 100 %, 75 %);
+85,7 s por minuto de audio antes y 82,0 después. El vigilante no actúa con un audio que puntúa bien
+(73 puntos en 8 min), así que el trabajo del motor es el mismo y la diferencia de tiempo es ruido (la
+corrida «antes» coincidió con pruebas cortas).
+
+**Límites.** (1) El motor que pierde el contexto es simulado: no se reprodujo la pérdida real de
+faster-whisper ni hay habla humana; si el reintento mejora o no con habla real, solo
+lo dirá una prueba con un video largo. El reintento usa el mismo ejemplo y contexto del arranque, y el motor real podría
+volver a descartar el contexto en el mismo punto: entonces se conserva la versión original y se sigue
+(lo cubre una prueba, con un motor que lo pierde siempre). (2) Los umbrales (60 s, 100 palabras, 80–125 %
+de palabras, el doble tras un reintento inútil) salen de razonar sobre las cifras de la prueba con habla real (en *actual*
+hubo 5 puntos en 3 min, uno cada 36 s de media), no de medirlos con habla real: un hablante que de
+verdad habla más de un minuto sin cerrar una frase provocaría un reintento por nada. (3) Un reintento
+cuesta, como máximo, volver a leer el tramo; con un motor que nunca puntúa, el audio se lee 1,6 veces.
+(4) No se midió el costo en tiempo de un reintento con el motor real. (5) La actualización se probó
+con el ZIP de la 0.1.0 construido en T09a, con datos de la persona sintéticos (modelo de 4 KB con el
+nombre de carpeta real); no se bajó el modelo liviano de verdad, no se probó con el programa abierto
+(Windows no deja reemplazar un `.exe` en uso: la guía pide cerrarlo) ni con un usuario estándar. (6)
+El paquete sigue sin firmar y es solo para uso propio (D18).

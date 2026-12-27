@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+build/
+dist/
+# Nunca se versionan binarios multimedia, modelos ni resultados de usuarios
+/bin/
+/models/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.wav
+model.bin

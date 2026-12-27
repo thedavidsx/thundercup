@@ -1,0 +1,110 @@
+"""Mide un método de captura sobre un video y lo compara con tiempos conocidos.
+
+uv run python tools/measure_captures.py VIDEO --esperado 0,10000,20000 [--metodo visual]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from thundercup.application.ports.jobs import Progress, Stage
+from thundercup.application.synchronization.cancellation import CancellationSource
+from thundercup.bootstrap.composition import build_use_cases
+from thundercup.bootstrap.settings import load_settings
+from thundercup.domain.options import CaptureMethod, ExtractionOptions
+from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+
+
+def peak_memory_mb() -> int:
+    """Memoria máxima de este proceso (no la de FFmpeg), en MB. `resource` no existe en Windows."""
+    if sys.platform != "win32":
+        import resource
+
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # Linux: en KB
+
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    psapi.GetProcessMemoryInfo.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(Counters),
+        wintypes.DWORD,
+    ]
+    counters = Counters()
+    counters.cb = ctypes.sizeof(counters)
+    if not psapi.GetProcessMemoryInfo(
+        kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+    ):
+        return 0
+    return counters.PeakWorkingSetSize // (1024 * 1024)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.stages: dict[Stage, float] = {}
+        self._last = (None, time.monotonic())
+
+    def report(self, progress: Progress) -> None:
+        now = time.monotonic()
+        stage, since = self._last
+        if stage is not None:
+            self.stages[stage] = self.stages.get(stage, 0) + now - since
+        self._last = (progress.stage, now)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("video", type=Path)
+    parser.add_argument("--esperado", default="")
+    parser.add_argument("--metodo", default="visual", type=CaptureMethod)
+    parser.add_argument("--intervalo", default=15_000, type=int)
+    parser.add_argument("--tolerancia", default=1000, type=int)
+    options = parser.parse_args()
+    use_cases = build_use_cases(load_settings())
+    media = use_cases.open_video.execute(str(options.video.resolve()))
+    clock = Clock()
+    with tempfile.TemporaryDirectory() as folder:
+        result = use_cases.process_video.execute(
+            media,
+            ExtractionOptions(
+                transcribe=False, method=options.metodo, interval_ms=options.intervalo
+            ),
+            WorkspaceRoot(Path(folder)).create(),
+            clock,
+            CancellationSource(),
+        )
+    found = [capture.time_ms for capture in result.captures]
+    expected = [int(text) for text in options.esperado.split(",") if text]
+    missed = [e for e in expected if not any(0 <= f - e <= options.tolerancia for f in found)]
+    extra = [f for f in found if not any(0 <= f - e <= options.tolerancia for e in expected)]
+    print(f"duración {media.duration_ms / 1000:.0f} s · {media.width}×{media.height}")
+    print(f"encontradas {len(found)}: {found}")
+    if expected:
+        print(f"omitidas {missed} · de más {extra}")
+    print({stage.value: f"{seconds:.1f} s" for stage, seconds in clock.stages.items()})
+    print(f"RAM máxima {peak_memory_mb()} MB")
+
+
+if __name__ == "__main__":
+    main()

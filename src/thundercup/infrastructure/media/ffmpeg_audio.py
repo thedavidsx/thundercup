@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from thundercup.application.ports.jobs import Cancellation
+from thundercup.domain.errors import ErrorCode, ThunderCupError
+from thundercup.domain.media import Media
+from thundercup.infrastructure.media.arguments import restricted_input
+from thundercup.infrastructure.media.binaries import MediaBinaries
+from thundercup.infrastructure.media.limits import MediaLimits
+from thundercup.infrastructure.media.process import ProcessRunner
+
+
+class FFmpegAudioExtractor:
+    def __init__(self, binaries: MediaBinaries, runner: ProcessRunner, limits: MediaLimits) -> None:
+        self._binaries = binaries
+        self._runner = runner
+        self._limits = limits
+
+    def extract(self, media: Media, destination: str, cancellation: Cancellation) -> None:
+        # first_pts=0 rellena con silencio si el audio parte después que la imagen, y async
+        # rellena los huecos: así un segundo del WAV es un segundo de reproducción.
+        command = [
+            str(self._binaries.ffmpeg), "-hide_banner", "-nostdin", "-v", "error",
+            *restricted_input(media.source),
+            "-map", "0:a:0", "-vn", "-sn", "-dn",
+            "-af", "aresample=16000:async=1:first_pts=0", "-ac", "1",
+            "-c:a", "pcm_s16le", "-f", "wav", "-y", f"file:{destination}",
+        ]  # fmt: skip
+        try:
+            self._runner.run(
+                command,
+                timeout_s=self._limits.audio_timeout_s,
+                max_output=1024,
+                cancellation=cancellation,
+            )
+        except ThunderCupError as error:
+            if error.code is ErrorCode.ENGINE_FAILED:
+                raise ThunderCupError(ErrorCode.AUDIO_UNREADABLE) from error
+            raise
+        if not Path(destination).is_file():
+            raise ThunderCupError(ErrorCode.AUDIO_UNREADABLE)
