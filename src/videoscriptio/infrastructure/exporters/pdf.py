@@ -2,11 +2,16 @@
 
 Todo texto del video es un dato sin confianza: se escapa antes de entrar a un párrafo y los
 caracteres que Vera no cubre se cambian por «?» y se avisan, nunca se pierden en silencio.
+
+Cada imagen espera como JPEG temporal en la carpeta del trabajo y se lee recién al dibujarla:
+en memoria quedan los JPEG, nunca los píxeles de todas las capturas.
 """
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import hashlib
 import io
 from pathlib import Path
 
@@ -24,7 +29,6 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     Flowable,
-    Image,
     KeepTogether,
     Paragraph,
     SimpleDocTemplate,
@@ -89,7 +93,7 @@ class _Text:
         return xml_escape(self.clean(text))  # `<`, `>` y `&` no son marcado del PDF
 
 
-def _reduce(png: bytes) -> bytes:
+def _reduce(png: bytes) -> tuple[bytes, int, int]:
     """JPEG de hasta 1280 px de ancho. Una lámina con texto sigue legible y pesa una fracción."""
     if not png.startswith(_PNG_SIGNATURE):
         raise VideoScriptioError(ErrorCode.EXPORT_INVALID)
@@ -105,16 +109,48 @@ def _reduce(png: bytes) -> bytes:
     done, encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, _JPEG_QUALITY])
     if not done:
         raise VideoScriptioError(ErrorCode.EXPORT_INVALID)
-    return bytes(encoded)
+    return bytes(encoded), image.shape[1], image.shape[0]
 
 
-def _picture(jpeg: bytes, width: float, max_height: float) -> Image:
-    reader = ImageReader(io.BytesIO(jpeg))
-    pixel_width, pixel_height = reader.getSize()
-    scale = min(width / pixel_width, max_height / pixel_height)
-    picture = Image(io.BytesIO(jpeg), pixel_width * scale, pixel_height * scale)
-    picture.hAlign = "LEFT"
-    return picture
+class _DeferredJpeg(ImageReader):  # type: ignore[misc]
+    """Un JPEG que sigue en disco. ReportLab lo lee una vez y copia sus bytes sin decodificar.
+
+    No llama a `ImageReader.__init__`, que abre y conserva la imagen. `drawImage` usa
+    `getRGBData` solo para nombrar la imagen dentro del PDF: la huella del JPEG sirve igual, no
+    depende de la ruta (dos exportaciones siguen idénticas) y dos imágenes iguales entran una vez.
+    """
+
+    def __init__(self, path: str, size: tuple[int, int], digest: bytes) -> None:
+        self._path = Path(path)
+        self._dataA = None  # un JPEG no tiene transparencia
+        self.pixels = size
+        # Los dos nombres los fija ReportLab.
+        self.getSize = lambda: size
+        self.getRGBData = lambda: digest
+
+    def jpeg_fh(self) -> io.BytesIO:
+        try:
+            return io.BytesIO(self._path.read_bytes())
+        except OSError as error:
+            raise VideoScriptioError(ErrorCode.WORKSPACE_FAILED) from error
+
+
+class _Picture(Flowable):  # type: ignore[misc]
+    """La imagen en la página. `platypus.Image` no acepta un lector propio."""
+
+    def __init__(self, source: _DeferredJpeg, width: float, max_height: float) -> None:
+        super().__init__()
+        pixel_width, pixel_height = source.pixels
+        scale = min(width / pixel_width, max_height / pixel_height)
+        self._source = source
+        self.width, self.height = pixel_width * scale, pixel_height * scale
+        self.hAlign = "LEFT"
+
+    def wrap(self, available_width: float, available_height: float) -> tuple[float, float]:
+        return self.width, self.height
+
+    def draw(self) -> None:
+        self.canv.drawImage(self._source, 0, 0, self.width, self.height, mask="auto")
 
 
 class PdfExporter:
@@ -122,6 +158,22 @@ class PdfExporter:
 
     def export(
         self, document: ExportDocument, images: ImageSource, staged: StagedExport
+    ) -> list[ExportWarning]:
+        temporaries: list[str] = []  # solo los que escribe esta exportación
+        try:
+            return self._export(document, images, staged, temporaries)
+        finally:
+            for name in temporaries:
+                # Si uno está tomado (antivirus), se va con la carpeta del trabajo.
+                with contextlib.suppress(OSError):
+                    images.remove(name)
+
+    def _export(
+        self,
+        document: ExportDocument,
+        images: ImageSource,
+        staged: StagedExport,
+        temporaries: list[str],
     ) -> list[ExportWarning]:
         text = _Text()
         title = text.clean(document.title)
@@ -160,8 +212,14 @@ class PdfExporter:
                 mark = document.clock(entry.start_ms) if document.show_times else None
                 story.append(Paragraph(text.markup(entry.text), spoken, bulletText=mark))
             for capture in entry.captures:
-                jpeg = _reduce(images.read(capture.source))
-                picture = _picture(jpeg, content - column, (height - 2 * margin) * 0.6)
+                jpeg, pixel_width, pixel_height = _reduce(images.read(capture.source))
+                name = f"pdf-{len(temporaries) + 1:06d}.jpg"
+                images.write(name, jpeg)
+                temporaries.append(name)
+                reader = _DeferredJpeg(
+                    images.path(name), (pixel_width, pixel_height), hashlib.sha256(jpeg).digest()
+                )
+                picture = _Picture(reader, content - column, (height - 2 * margin) * 0.6)
                 cells: list[list[Flowable]] = [[picture]]
                 if document.show_times:
                     # El tiempo es un dato de la captura; va pegado a ella entre páginas.

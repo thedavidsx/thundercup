@@ -636,3 +636,24 @@ Límites: (1) «Reintentar» un trabajo parcial vuelve a leer el resultado origi
 la selección y las capturas manuales hechas sobre el parcial se pierden sin aviso (ya pasaba antes).
 (2) `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
 ejecutable empaquetado no se probó.
+
+## D25 · PDF de videos largos con memoria acotada
+
+**Causa.** ReportLab recibía cada imagen en memoria y, para nombrarla dentro del PDF, la decodificaba
+y conservaba sus píxeles: unos 7 MB por captura.
+
+**Qué se hace.** Cada captura reducida se deja como `pdf-NNNNNN.jpg` en la carpeta privada del trabajo
+y un lector propio (`_DeferredJpeg`) la entrega recién al dibujarla; ReportLab copia los bytes JPEG
+sin decodificar. La imagen se nombra por la huella del JPEG, no por su ruta: dos exportaciones siguen
+idénticas y dos imágenes iguales entran una vez. Los temporales se borran al terminar, fallar o
+cancelar, solo los que escribió esa exportación; si el programa cae, se van con la carpeta del trabajo
+(D8). Diseño y resolución no cambian.
+
+**Medido** en Windows 11 con capturas de 1920×1080, proceso completo: 240 láminas con texto, 155 MB
+(antes 1656 MB); 960, 381 MB. Lo vigila `tests/integration/test_export_pdf_memory.py`.
+
+Límites: (1) Los JPEG y el PDF final siguen en memoria, así que crece con la cantidad y el detalle de
+las imágenes: con 240 de ruido puro, que casi no se comprime (PDF de 152 MB), llegó a 502 MB, sobre
+los 400 MB. No se midió con imágenes filmadas reales. (2) No se midió en Linux. (3) `_DeferredJpeg`
+depende de cómo ReportLab 5.2.0 lee una imagen; al actualizarlo, las pruebas de PDF deben pasar. (4)
+Exportar a PDF ahora exige el margen de disco del trabajo (D8).

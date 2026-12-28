@@ -10,9 +10,19 @@ from videoscriptio.application.exports.document import ExportDocument, ExportFor
 
 
 class ImageSource(Protocol):
+    """La carpeta privada del trabajo: las capturas y los temporales que un exportador necesite."""
+
     def read(self, name: str) -> bytes:
         """El PNG original de una captura, por su nombre en el área de trabajo."""
         ...
+
+    def write(self, name: str, content: bytes) -> None:
+        """Deja un temporal. Quien lo escribe lo borra con `remove`."""
+        ...
+
+    def path(self, name: str) -> str: ...
+
+    def remove(self, name: str) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

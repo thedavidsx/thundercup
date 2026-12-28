@@ -81,6 +81,15 @@ class _Interruptible:
             self._cancellation.check()
         return self._images.read(name)
 
+    def write(self, name: str, content: bytes) -> None:
+        self._images.write(name, content)
+
+    def path(self, name: str) -> str:
+        return self._images.path(name)
+
+    def remove(self, name: str) -> None:
+        self._images.remove(name)
+
 
 class ExportDocumentUseCase:
     """Deja constancia en el diario solo de identificadores opacos, códigos y tiempos (S09)."""
