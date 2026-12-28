@@ -299,13 +299,22 @@ def confirmation_screens(window: MainWindow, output: Path, neutral: Path) -> Non
         shoot_question(trigger, output / f"confirmacion-{name}.png")
     # Con solo las imágenes exportadas, el aviso nombra lo que sigue pendiente: el texto.
     window.configure.output_dir = Path(tempfile.mkdtemp())
-    window.show_stage(3)
-    wait(lambda: window.export.plan is not None)
-    for fmt in (ExportFormat.PDF, ExportFormat.MARKDOWN):
-        window.export.toggle(fmt, False)
-    window.export_page.start.click()
-    wait(lambda: window.export.state is ExportState.DONE, 60_000)
+
+    def export_only(*chosen: ExportFormat) -> None:
+        window.show_stage(3)
+        wait(lambda: window.export.plan is not None)
+        for fmt in (ExportFormat.PDF, ExportFormat.MARKDOWN, ExportFormat.TXT, ExportFormat.PNG):
+            window.export.toggle(fmt, fmt in chosen)
+        window.export_page.start.click()
+        wait(lambda: window.export.state is ExportState.DONE, 60_000)
+
+    export_only(ExportFormat.PNG)
     shoot_question(window.close, output / "confirmacion-cerrar-tras-exportar-solo-png.png")
+    # Cambiar la selección y guardar solo el texto: quedan pendientes las imágenes.
+    window.show_stage(2)
+    window.review.include(window.review.review.captures[0].id, False)
+    export_only(ExportFormat.TXT)
+    shoot_question(window.close, output / "confirmacion-cerrar-tras-exportar-solo-txt.png")
     window.ask = lambda *_: True
 
 

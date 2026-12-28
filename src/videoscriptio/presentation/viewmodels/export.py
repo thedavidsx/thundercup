@@ -332,12 +332,11 @@ class ExportViewModel(QObject):
     # --- internos
 
     def _mark_saved(self, result: ExportResult) -> None:
-        """Si salió todo lo pedido y hay texto, la persona ya eligió con qué se queda. Si algo
-        falló, solo cuenta lo que de verdad salió."""
+        """Cuenta lo que de verdad salió: guardar el texto no da por guardadas las imágenes."""
         published = frozenset(result.published)
         self._session.mark_saved(
             text=bool(published & SAVES_TEXT),
-            captures=not result.partial or bool(published & SAVES_IMAGES),
+            captures=bool(published & SAVES_IMAGES),
         )
 
     def _kinds(self) -> tuple[NoticeKind, ...]:

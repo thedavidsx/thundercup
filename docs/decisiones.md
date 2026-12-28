@@ -620,10 +620,10 @@ renombrada.
 **Qué está pendiente.** El texto y las capturas de un trabajo quedan pendientes apenas llegan, con o
 sin correcciones. Es el único criterio para preguntar al cerrar, al abrir otro video y al procesar de
 nuevo, con un mismo mensaje que nombra las partes («el texto», «las capturas») y nunca su contenido.
-El texto se guarda con un PDF, Markdown, TXT o SRT. Las capturas, con un PDF o PNG, o con cualquier
-exportación en la que salió todo lo pedido y hay un documento con texto: la persona ya eligió con qué
-se queda. Si algo falló cuenta solo lo publicado, lo que reemplaza la regla de D16 («una parte no
-marca nada como guardado»). Lo que se corrige o captura después vuelve a quedar pendiente.
+El texto se guarda con un PDF, Markdown, TXT o SRT. Las capturas, solo con un PDF o PNG: exportar el
+texto no las da por guardadas. Cuenta lo que de verdad se publicó, también si algo falló, lo que
+reemplaza la regla de D16 («una parte no marca nada como guardado»). Lo que se corrige o captura
+después vuelve a quedar pendiente.
 
 **Falla no prevista.** En una tarea es un incidente `unexpected`: la otra sigue y lo obtenido se
 conserva. Un reintento que no llega tan lejos como el intento anterior no le quita nada. El registro
@@ -632,8 +632,7 @@ si la falla no pasó por él, donde se produjo), y sale de la excepción misma, 
 pasar un mensaje. Lo anotan `ProcessVideo`, `BackgroundTasks` y `sys.excepthook`, que además no
 imprime el error porque su texto puede traer rutas.
 
-Límites: (1) Exportando solo TXT, SRT o Markdown sin PNG, las imágenes no quedan guardadas y ya no se
-pregunta. (2) «Reintentar» un trabajo parcial vuelve a leer el resultado original: las correcciones,
+Límites: (1) «Reintentar» un trabajo parcial vuelve a leer el resultado original: las correcciones,
 la selección y las capturas manuales hechas sobre el parcial se pierden sin aviso (ya pasaba antes).
-(3) `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
+(2) `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
 ejecutable empaquetado no se probó.

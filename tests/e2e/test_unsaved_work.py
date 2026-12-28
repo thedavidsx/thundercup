@@ -144,11 +144,10 @@ def test_a_finished_job_without_exporting_asks_on_every_exit(
         ({"captures": False}, F.SRT),
         ({"captures": False}, F.MARKDOWN),
         ({}, F.PDF),
-        ({}, F.TXT),
         ({"transcribe": False}, F.PNG),
         ({"transcribe": False}, F.PDF),
     ],
-    ids=["txt", "srt", "markdown", "pdf", "txt con capturas", "solo imágenes png", "pdf sin texto"],
+    ids=["txt", "srt", "markdown", "pdf con capturas", "solo imágenes png", "pdf sin texto"],
 )
 def test_after_exporting_the_work_it_does_not_ask(window, qtbot, silent_video, options, fmt):
     process(window, qtbot, **options)
@@ -178,6 +177,16 @@ def test_exporting_only_images_does_not_save_the_text(window, qtbot, silent_vide
         TEXT,
         TEXT,
     ]
+
+
+@pytest.mark.parametrize("fmt", [F.TXT, F.SRT, F.MARKDOWN], ids=["txt", "srt", "markdown sin png"])
+def test_a_text_only_export_leaves_the_captures_pending(window, qtbot, silent_video, fmt):
+    process(window, qtbot)
+    export(window, qtbot, fmt)
+    asked = try_the_three_exits(window, silent_video)
+    assert [detail for _title, detail, _accept in asked] == [IMAGES, IMAGES, IMAGES]
+    export(window, qtbot, F.PNG)  # con las imágenes fuera ya no queda nada
+    assert not window.session.has_unsaved_changes
 
 
 class Broken:

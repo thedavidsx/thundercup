@@ -150,8 +150,8 @@ idiomas asiáticos) salen como «?», y VideoScriptio te avisa cuáles fueron.
 
 Si vas a cerrar, abrir otro video o procesar de nuevo con trabajo sin exportar, VideoScriptio
 pregunta antes y dice qué se perdería. El texto queda guardado al exportar PDF, Markdown, TXT o SRT;
-exportar solo PNG guarda las imágenes, no el texto. Si eliges solo TXT, SRT o Markdown sin PNG, no
-vuelve a preguntar por las imágenes.
+las imágenes, al exportar PDF o PNG. Por eso, si exportas solo TXT, SRT o Markdown sin PNG, sigue
+preguntando por las imágenes, y si exportas solo PNG, por el texto.
 
 ### Cambiar el tema
 
