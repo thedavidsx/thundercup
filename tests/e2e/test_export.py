@@ -362,7 +362,8 @@ def test_a_partial_failure_says_what_was_saved_and_a_retry_does_not_touch_it(win
     assert "Se guardó en «tres escenas ñandú»" in shown and "PDF" in shown
     assert "No se pudo guardar TXT: No hay espacio suficiente" in shown
     assert page.retry.isVisible() and page.open_folder.isVisible()
-    assert window.session.has_unsaved_changes  # solo se guardó una parte
+    # Faltó el TXT, pero el texto quedó en el PDF y las imágenes salieron: nada se perdería (D24).
+    assert not window.session.has_unsaved_changes
     assert not (first / "tres escenas ñandú.txt").exists()
     before = sorted(path.name for path in first.iterdir())
     exporters[F.TXT] = working

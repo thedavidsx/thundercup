@@ -118,17 +118,17 @@ class ReviewViewModel(QObject):
 
     def edit(self, segment_id: str, text: str) -> None:
         if self.review.edit(segment_id, text):
-            self._session.mark_changed()
+            self._session.mark_changed(captures=False)
             self.segments_changed.emit()
 
     def include(self, capture_id: str, included: bool) -> None:
         if self.review.include(capture_id, included):
-            self._session.mark_changed()
+            self._session.mark_changed(text=False)
             self.captures_changed.emit()
 
     def toggle_all(self) -> None:
         self.review.include_all(not self.all_included)
-        self._session.mark_changed()
+        self._session.mark_changed(text=False, captures=bool(self.review.captures))
         self.captures_changed.emit()
 
     def capture_now(self) -> None:
@@ -143,7 +143,7 @@ class ReviewViewModel(QObject):
             self.capturing = False
             if review is self.review:  # sigue siendo el mismo trabajo
                 review.add(capture)
-                self._session.mark_changed()
+                self._session.mark_changed(text=False)
                 self.captures_changed.emit()
                 self.move_to(self.position_ms, force=True)
             self.status_changed.emit()

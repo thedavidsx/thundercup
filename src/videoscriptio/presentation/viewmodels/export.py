@@ -28,6 +28,9 @@ FORMAT_ROWS: tuple[tuple[ExportFormat, str, str], ...] = (
 )
 FORMAT_NAMES = {fmt: name for fmt, name, _ in FORMAT_ROWS} | {ExportFormat.ZIP: "ZIP"}
 NEEDS_TEXT = (ExportFormat.MARKDOWN, ExportFormat.TXT, ExportFormat.SRT)
+# TC-001: con cuáles queda guardado el texto y con cuáles las imágenes.
+SAVES_TEXT = frozenset({ExportFormat.PDF, *NEEDS_TEXT})
+SAVES_IMAGES = frozenset({ExportFormat.PDF, ExportFormat.PNG})
 DEFAULT_FORMATS = frozenset(
     {ExportFormat.PDF, ExportFormat.MARKDOWN, ExportFormat.PNG, ExportFormat.ZIP}
 )
@@ -294,8 +297,9 @@ class ExportViewModel(QObject):
                 return
             self.result = result
             self.state = ExportState.PARTIAL if result.partial else ExportState.DONE
-            if not result.partial:
-                self._session.mark_saved()
+            self._mark_saved(result)
+            if review.captures != captures:  # llegó una captura después de congelar
+                self._session.mark_changed(text=False)
             self._settle()
 
         def failed(code: ErrorCode) -> None:
@@ -326,6 +330,15 @@ class ExportViewModel(QObject):
         self.refresh()
 
     # --- internos
+
+    def _mark_saved(self, result: ExportResult) -> None:
+        """Si salió todo lo pedido y hay texto, la persona ya eligió con qué se queda. Si algo
+        falló, solo cuenta lo que de verdad salió."""
+        published = frozenset(result.published)
+        self._session.mark_saved(
+            text=bool(published & SAVES_TEXT),
+            captures=not result.partial or bool(published & SAVES_IMAGES),
+        )
 
     def _kinds(self) -> tuple[NoticeKind, ...]:
         return self.summary.notices(self.selected) if self.summary else ()

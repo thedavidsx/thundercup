@@ -6,6 +6,7 @@ uv run python tools/screenshots.py --dialogos CARPETA_DE_SALIDA (diálogos con e
 uv run python tools/screenshots.py --temas CARPETA_DE_SALIDA    (las cuatro etapas en cada tema)
 uv run python tools/screenshots.py --readme docs/imagenes       (las imágenes del README)
 uv run python tools/screenshots.py --compacta CARPETA_DE_SALIDA (etapas y diálogos a 911 × 512)
+uv run python tools/screenshots.py --confirmaciones CARPETA     (avisos antes de perder un trabajo)
 """
 
 from __future__ import annotations
@@ -252,10 +253,60 @@ def confirmation(window: MainWindow) -> QMessageBox:
     box = QMessageBox(
         QMessageBox.Icon.Warning, "VideoScriptio", "¿Procesar de nuevo?", parent=window
     )
-    box.setInformativeText("Se reemplazarán el texto, las capturas y las correcciones actuales.")
+    box.setInformativeText("Se perderá lo que no has exportado: el texto y las capturas.")
     box.addButton("Procesar de nuevo", QMessageBox.ButtonRole.DestructiveRole)
     box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
     return box
+
+
+def shoot_question(trigger: Callable[[], object], target: Path) -> None:
+    """Fotografía el cuadro que abre `trigger` y contesta «Cancelar»."""
+    shown: list[bool] = []
+
+    def grab() -> None:
+        box = QApplication.activeModalWidget()
+        if not isinstance(box, QMessageBox):
+            QTimer.singleShot(100, grab)
+            return
+        shoot(box, target)
+        shown.append(True)
+        next(button for button in box.buttons() if button.text() == "Cancelar").click()
+
+    QTimer.singleShot(300, grab)
+    trigger()
+    if not shown:
+        raise SystemExit("no apareció el cuadro de confirmación")
+
+
+def confirmation_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Los avisos verdaderos al cerrar, abrir otro video y procesar de nuevo (TC-001)."""
+    del window.ask  # vuelve el cuadro real, no la respuesta automática de las otras tandas
+    window.resize(1440, 960)
+    media = window.session.media
+    if media is None:
+        raise SystemExit("no hay un video abierto")
+
+    def reprocess() -> None:
+        window.show_stage(1)
+        window.configure_page.start.click()
+
+    exits: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("cerrar", window.close),
+        ("abrir-otro-video", lambda: window.session.open(media.source)),
+        ("procesar-de-nuevo", reprocess),
+    )
+    for name, trigger in exits:
+        shoot_question(trigger, output / f"confirmacion-{name}.png")
+    # Con solo las imágenes exportadas, el aviso nombra lo que sigue pendiente: el texto.
+    window.configure.output_dir = Path(tempfile.mkdtemp())
+    window.show_stage(3)
+    wait(lambda: window.export.plan is not None)
+    for fmt in (ExportFormat.PDF, ExportFormat.MARKDOWN):
+        window.export.toggle(fmt, False)
+    window.export_page.start.click()
+    wait(lambda: window.export.state is ExportState.DONE, 60_000)
+    shoot_question(window.close, output / "confirmacion-cerrar-tras-exportar-solo-png.png")
+    window.ask = lambda *_: True
 
 
 def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
@@ -348,6 +399,7 @@ def main() -> None:
         "--temas": theme_screens,
         "--readme": readme_screens,
         "--compacta": compact_screens,
+        "--confirmaciones": confirmation_screens,
     }.get(sys.argv[1])
     QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
     if sys.argv[1] == "--demo" or batch:

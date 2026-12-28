@@ -614,3 +614,26 @@ anterior hecha en otra carpeta, y `-Quitar` solo quita VideoScriptio. (5) El pro
 simuló con un archivo abierto dentro de la carpeta; no se probó con el ejecutable anterior en marcha,
 ni con el perfil real de una persona, ni en Linux. (6) No se construyó el ejecutable con la receta
 renombrada.
+
+## D24 · No perder un trabajo sin preguntar, y diagnosticar lo no previsto
+
+**Qué está pendiente.** El texto y las capturas de un trabajo quedan pendientes apenas llegan, con o
+sin correcciones. Es el único criterio para preguntar al cerrar, al abrir otro video y al procesar de
+nuevo, con un mismo mensaje que nombra las partes («el texto», «las capturas») y nunca su contenido.
+El texto se guarda con un PDF, Markdown, TXT o SRT. Las capturas, con un PDF o PNG, o con cualquier
+exportación en la que salió todo lo pedido y hay un documento con texto: la persona ya eligió con qué
+se queda. Si algo falló cuenta solo lo publicado, lo que reemplaza la regla de D16 («una parte no
+marca nada como guardado»). Lo que se corrige o captura después vuelve a quedar pendiente.
+
+**Falla no prevista.** En una tarea es un incidente `unexpected`: la otra sigue y lo obtenido se
+conserva. Un reintento que no llega tan lejos como el intento anterior no le quita nada. El registro
+suma `unexpected_error` con el tipo, el módulo y la línea (el punto más profundo dentro del producto;
+si la falla no pasó por él, donde se produjo), y sale de la excepción misma, así que no se le puede
+pasar un mensaje. Lo anotan `ProcessVideo`, `BackgroundTasks` y `sys.excepthook`, que además no
+imprime el error porque su texto puede traer rutas.
+
+Límites: (1) Exportando solo TXT, SRT o Markdown sin PNG, las imágenes no quedan guardadas y ya no se
+pregunta. (2) «Reintentar» un trabajo parcial vuelve a leer el resultado original: las correcciones,
+la selección y las capturas manuales hechas sobre el parcial se pierden sin aviso (ya pasaba antes).
+(3) `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
+ejecutable empaquetado no se probó.

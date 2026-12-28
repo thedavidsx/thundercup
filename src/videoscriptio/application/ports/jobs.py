@@ -33,6 +33,10 @@ class JobJournal(Protocol):
         self, event: str, *, job: str = "", code: str = "", elapsed_ms: int | None = None
     ) -> None: ...
 
+    def failure(self, error: BaseException, *, job: str = "") -> None:
+        """Una falla no prevista: tipo, módulo y línea. Nunca su mensaje."""
+        ...
+
 
 class Cancellation(Protocol):
     @property

@@ -151,11 +151,7 @@ class MainWindow(QMainWindow):
         self.show_stage(CONFIGURE)
 
     def _start(self) -> None:
-        if self.processing.reviewable and not self.ask(
-            "¿Procesar de nuevo?",
-            "Se reemplazarán el texto, las capturas y las correcciones actuales.",
-            "Procesar de nuevo",
-        ):
+        if not self._may_discard("¿Procesar de nuevo?", "Procesar de nuevo"):
             return
         self.session.mark_saved()
         self.player.pause()
@@ -189,9 +185,21 @@ class MainWindow(QMainWindow):
         self.show_stage(CONFIGURE)
 
     def _confirm_replace(self, source: str) -> None:
-        if self.ask("¿Reemplazar el video?", "Se perderán las correcciones y capturas que no"
-                    " hayas exportado.", "Reemplazar"):  # fmt: skip
+        if self._may_discard("¿Reemplazar el video?", "Reemplazar"):
             self.session.open(source, confirmed=True)
+
+    def _losses(self) -> str:
+        """Qué se perdería. Nombra las partes, nunca el contenido de la grabación."""
+        parts = (
+            (self.session.unsaved_text, "el texto"),
+            (self.session.unsaved_captures, "las capturas"),
+        )
+        lost = " y ".join(name for pending, name in parts if pending)
+        return f"Se perderá lo que no has exportado: {lost}." if lost else ""
+
+    def _may_discard(self, title: str, accept: str) -> bool:
+        """Sin nada pendiente no se pregunta."""
+        return not self.session.has_unsaved_changes or self.ask(title, self._losses(), accept)
 
     def ask(self, title: str, detail: str, accept: str) -> bool:
         box = QMessageBox(QMessageBox.Icon.Warning, "VideoScriptio", title, parent=self)
@@ -209,9 +217,10 @@ class MainWindow(QMainWindow):
         if self.export.running:
             event.ignore()
             if not self._closing and self.ask(
-                "Hay una exportación en curso", "Si cierras ahora, se cancelará y no se guardará "
-                "nada.", "Cancelar y cerrar"
-            ):  # fmt: skip
+                "Hay una exportación en curso",
+                f"Si cierras ahora, se cancelará y no se guardará nada. {self._losses()}".rstrip(),
+                "Cancelar y cerrar",
+            ):
                 self._closing = True
                 self.export.cancel()
                 if not self.export.running:  # terminó mientras se preguntaba
@@ -220,15 +229,18 @@ class MainWindow(QMainWindow):
         if self.processing.running:
             event.ignore()
             if not self._closing and self.ask(
-                "Hay un proceso en curso", "Si cierras ahora, se cancelará.", "Cancelar y cerrar"
+                "Hay un proceso en curso",
+                "Si cierras ahora, se cancelará y se perderá lo obtenido que no hayas exportado.",
+                "Cancelar y cerrar",
             ):
                 self._closing = True
                 self.processing.cancel()
                 if not self.processing.running:  # terminó mientras se preguntaba
                     self.close()
             return
-        if self.session.has_unsaved_changes and not self.ask(
-            "Hay cambios sin exportar", "Si cierras ahora, se perderán.", "Cerrar sin exportar"
+        # `_closing` ya trae el permiso: la pregunta anterior dijo lo que se perdía.
+        if not self._closing and not self._may_discard(
+            "Hay trabajo sin exportar", "Cerrar sin exportar"
         ):
             event.ignore()
             return

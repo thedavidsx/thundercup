@@ -25,7 +25,14 @@ class SessionViewModel(QObject):
         self.media: Media | None = None
         self.busy = False
         self.error = ""
-        self.has_unsaved_changes = False
+        # TC-001: lo que se perdería si se descarta el trabajo. Es el único criterio para
+        # preguntar al cerrar, al abrir otro video y al procesar de nuevo.
+        self.unsaved_text = False
+        self.unsaved_captures = False
+
+    @property
+    def has_unsaved_changes(self) -> bool:
+        return self.unsaved_text or self.unsaved_captures
 
     @property
     def summary(self) -> str:
@@ -51,14 +58,19 @@ class SessionViewModel(QObject):
             lambda: self._open.execute(source), self._opened, self._failed
         )
 
-    def mark_changed(self) -> None:
-        self.has_unsaved_changes = True
+    def mark_changed(self, *, text: bool = True, captures: bool = True) -> None:
+        """Hay algo nuevo sin exportar."""
+        self.unsaved_text = self.unsaved_text or text
+        self.unsaved_captures = self.unsaved_captures or captures
 
-    def mark_saved(self) -> None:
-        self.has_unsaved_changes = False
+    def mark_saved(self, *, text: bool = True, captures: bool = True) -> None:
+        """Eso ya se exportó, o se descartó con permiso."""
+        self.unsaved_text = self.unsaved_text and not text
+        self.unsaved_captures = self.unsaved_captures and not captures
 
     def _opened(self, media: Media) -> None:
-        self.busy, self.media, self.has_unsaved_changes = False, media, False
+        self.busy, self.media = False, media
+        self.mark_saved()
         self.replaced.emit()
         self.changed.emit()
 

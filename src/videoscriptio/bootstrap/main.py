@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from importlib.resources import files
+from types import TracebackType
 
 from PySide6.QtCore import QLoggingCategory
 from PySide6.QtGui import QFont, QIcon
@@ -11,7 +12,7 @@ from videoscriptio.bootstrap.composition import build_use_cases, build_window
 from videoscriptio.bootstrap.settings import load_settings
 from videoscriptio.domain.errors import VideoScriptioError
 from videoscriptio.infrastructure.filesystem.migration import migrate_data_folder
-from videoscriptio.infrastructure.logging.events import log_to_file
+from videoscriptio.infrastructure.logging.events import log_to_file, record_failure
 from videoscriptio.presentation.themes import tokens
 from videoscriptio.presentation.themes.catalog import LIGHT
 from videoscriptio.presentation.themes.palette import apply_theme
@@ -48,7 +49,15 @@ def configure_application(app: QApplication) -> None:
     apply_theme(app, LIGHT)
 
 
+def record_unhandled(
+    _kind: type[BaseException], error: BaseException, trace: TracebackType | None
+) -> None:
+    """S09: lo que nadie atrapó se registra sin su mensaje y no se imprime, que lo mostraría."""
+    record_failure(error.with_traceback(trace))
+
+
 def main() -> int:
+    sys.excepthook = record_unhandled
     set_windows_app_id()
     app = QApplication(sys.argv)
     configure_application(app)

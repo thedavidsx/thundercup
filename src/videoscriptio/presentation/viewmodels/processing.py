@@ -199,6 +199,11 @@ class ProcessingViewModel(QObject):
         self.changed.emit()
 
     def _finish(self, workspace: Workspace, result: JobResult) -> None:
+        # Lo que trajo este trabajo (o este reintento) todavía no se exporta.
+        self._session.mark_changed(
+            text=result.segments != self.result.segments,
+            captures=result.captures != self.result.captures,
+        )
         self.workspace, self.result = workspace, result
         complete = not result.cancelled and not result.incidents
         self._settle(State.DONE if complete else State.PARTIAL)

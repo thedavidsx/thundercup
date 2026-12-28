@@ -121,7 +121,7 @@ def build_use_cases(settings: Settings) -> UseCases:
 
 
 def build_window(use_cases: UseCases, settings: Settings) -> MainWindow:
-    tasks = BackgroundTasks()
+    tasks = BackgroundTasks(report=LoggingJournal().failure)
     session = SessionViewModel(tasks, use_cases.open_video)
     processing = ProcessingViewModel(tasks, session, use_cases.process_video, use_cases.workspaces)
     configure = ConfigureViewModel(

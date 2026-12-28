@@ -12,7 +12,7 @@ from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 from videoscriptio.domain.job import Incident, JobResult, Task
 from videoscriptio.domain.media import Media
 from videoscriptio.domain.options import ExtractionOptions
-from videoscriptio.domain.segments import RawSegment, normalize
+from videoscriptio.domain.segments import RawSegment, Segment, normalize
 
 
 class ProcessVideo:
@@ -21,8 +21,12 @@ class ProcessVideo:
     Las capturas van primero porque suelen terminar antes: si la transcripción se cancela a
     mitad de camino, ya hay algo que revisar.
 
+    Una falla no prevista también es un incidente de su tarea: la otra sigue y lo obtenido se
+    conserva. Queda registrada siempre, para que no tape un defecto.
+
     S09: deja constancia de cada trabajo con su inicio, su fin, el tiempo y el código con que
-    terminó. Nada más: ni nombres de archivo ni texto del video.
+    terminó. De una falla no prevista, además, su tipo y dónde ocurrió. Nada más: ni nombres de
+    archivo ni texto del video.
     """
 
     def __init__(
@@ -90,6 +94,9 @@ class ProcessVideo:
                     cancelled = True
                 else:
                     incidents.append(Incident(task, error.code))
+            except Exception as error:
+                self._journal.failure(error, job=workspace.id)
+                incidents.append(Incident(task, ErrorCode.UNEXPECTED))
 
         captures: list[Capture] = list(result.captures)
         if options.captures and Task.CAPTURES not in done:
@@ -100,6 +107,9 @@ class ProcessVideo:
                     media, options, workspace, sink, cancellation, captures.append
                 ),
             )
+            # Un reintento que no llega tan lejos como el intento anterior no le quita nada.
+            if Task.CAPTURES not in done and len(captures) < len(result.captures):
+                captures = list(result.captures)
 
         segments, language = result.segments, result.language
         if options.transcribe and Task.TRANSCRIPTION not in done:
@@ -112,11 +122,18 @@ class ProcessVideo:
                 )
 
             attempt(Task.TRANSCRIPTION, transcribe)
-            segments = normalize(raw, media.duration_ms)
+            heard = normalize(raw, media.duration_ms)
+            if Task.TRANSCRIPTION in done or _reach(heard) >= _reach(result.segments):
+                segments = heard
 
         return JobResult(
             tuple(captures), segments, language, frozenset(done), tuple(incidents), cancelled
         )
+
+
+def _reach(segments: tuple[Segment, ...]) -> int:
+    """Hasta qué instante del video llega el texto."""
+    return max((segment.end_ms for segment in segments), default=0)
 
 
 def _outcome(result: JobResult) -> str:

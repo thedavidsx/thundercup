@@ -18,6 +18,8 @@ pytestmark = pytest.mark.media
 @pytest.fixture
 def window(qtbot, settings, scenes_video):
     window = build_window(build_use_cases(settings), settings)
+    # Desde el comienzo: pytest-qt cierra la ventana antes de que este fixture termine.
+    window.ask = lambda *_: True
     qtbot.addWidget(window)
     window.show()
     window.session.open(str(scenes_video))

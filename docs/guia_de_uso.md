@@ -148,6 +148,11 @@ VideoScriptio nunca pisa lo que ya existe: si la carpeta ya existe, crea «nombr
 El PDF usa una sola tipografía. Los caracteres que no tiene (por ejemplo emojis o algunos
 idiomas asiáticos) salen como «?», y VideoScriptio te avisa cuáles fueron.
 
+Si vas a cerrar, abrir otro video o procesar de nuevo con trabajo sin exportar, VideoScriptio
+pregunta antes y dice qué se perdería. El texto queda guardado al exportar PDF, Markdown, TXT o SRT;
+exportar solo PNG guarda las imágenes, no el texto. Si eliges solo TXT, SRT o Markdown sin PNG, no
+vuelve a preguntar por las imágenes.
+
 ### Cambiar el tema
 
 El botón **Tema**, arriba a la derecha (o **Ctrl+K**), abre la lista: **Según el sistema**,
@@ -166,8 +171,9 @@ conectas o quitas unos audífonos con VideoScriptio abierto.
 - **Modelos de voz:** `%LOCALAPPDATA%\VideoScriptio\modelos`.
 - **Archivos temporales de cada trabajo:** `%LOCALAPPDATA%\VideoScriptio\trabajos`. VideoScriptio los
   limpia solo; los que queden de un cierre brusco se borran al abrir el programa de nuevo.
-- **Registro de actividad:** `%LOCALAPPDATA%\VideoScriptio\registro`. Solo guarda etapas, tiempos y
-  códigos; no guarda el texto de tus videos ni las rutas de tus archivos.
+- **Registro de actividad:** `%LOCALAPPDATA%\VideoScriptio\registro`. Solo guarda etapas, tiempos,
+  códigos y, ante una falla no prevista, el tipo de error y el punto del programa donde ocurrió; no
+  guarda el texto de tus videos ni las rutas de tus archivos.
 - **Lo que exportas:** la carpeta de destino (por defecto, Documentos\VideoScriptio).
 
 Para llegar a `%LOCALAPPDATA%`, pega ese nombre en la barra de direcciones del Explorador.
