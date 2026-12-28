@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.domain.phrases import RawWord
+from videoscriptio.domain.phrases import RawWord
 
 TOOL = Path(__file__).parents[2] / "tools" / "measure_voice.py"
 

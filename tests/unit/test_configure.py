@@ -1,10 +1,10 @@
 import pytest
 from PySide6.QtCore import QObject, Signal
 
-from thundercup.domain.media import Media
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.presentation.viewmodels.configure import ConfigureViewModel
-from thundercup.presentation.viewmodels.session import SessionViewModel
+from videoscriptio.domain.media import Media
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
+from videoscriptio.presentation.viewmodels.configure import ConfigureViewModel
+from videoscriptio.presentation.viewmodels.session import SessionViewModel
 
 
 class FakeModel(QObject):

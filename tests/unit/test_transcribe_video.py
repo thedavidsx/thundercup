@@ -2,13 +2,13 @@
 
 import pytest
 
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.transcription.transcribe_video import TranscribeVideo
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.media import Media
-from thundercup.domain.options import ExtractionOptions
-from thundercup.domain.phrases import RawWord
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.transcription.transcribe_video import TranscribeVideo
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.media import Media
+from videoscriptio.domain.options import ExtractionOptions
+from videoscriptio.domain.phrases import RawWord
 
 MEDIA = Media("a", "v.mp4", "/x/v.mp4", 120_000, 320, 240, 0, True)
 MODEL = InstalledModel("Whisper small", "/m", "small")
@@ -57,7 +57,7 @@ class Engine:
         for word in self.words:
             on_word(word)
         if self.fail:
-            raise ThunderCupError(self.fail)
+            raise VideoScriptioError(self.fail)
         return "es"
 
 
@@ -76,7 +76,7 @@ def run(engine, models=None, options=None):
             MEDIA, options or ExtractionOptions(captures=False), workspace, Sink(),
             CancellationSource(), collected.append,
         )  # fmt: skip
-    except ThunderCupError as error:
+    except VideoScriptioError as error:
         return collected, workspace, error.code
     return collected, workspace, language
 
@@ -114,7 +114,7 @@ def test_without_a_model_nothing_runs():
 def test_the_speed_is_recorded_only_for_a_known_model_and_a_long_enough_video(monkeypatch):
     clock = iter([100.0, 160.0, 200.0, 260.0])  # 60 s para 2 minutos de audio, dos veces
     monkeypatch.setattr(
-        "thundercup.application.transcription.transcribe_video.time.monotonic",
+        "videoscriptio.application.transcription.transcribe_video.time.monotonic",
         lambda: next(clock),
     )
     models = Models()

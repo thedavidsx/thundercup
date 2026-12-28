@@ -1,10 +1,10 @@
 import pytest
 
-from thundercup.application.synchronization.review import Review
-from thundercup.domain.association import segment_at
-from thundercup.domain.captures import Capture, CaptureOrigin
-from thundercup.domain.job import JobResult
-from thundercup.domain.segments import Segment
+from videoscriptio.application.synchronization.review import Review
+from videoscriptio.domain.association import segment_at
+from videoscriptio.domain.captures import Capture, CaptureOrigin
+from videoscriptio.domain.job import JobResult
+from videoscriptio.domain.segments import Segment
 
 SEGMENTS = (
     Segment("a", 0, 3000, "El Árbol"),

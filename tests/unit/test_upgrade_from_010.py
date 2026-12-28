@@ -1,20 +1,20 @@
 """Instalar la 0.2.0 encima de la 0.1.0 conserva lo que la persona ya tenía.
 
 El instalador solo reemplaza la carpeta del programa (lo prueba `tools/build.py --probar`). Aquí se
-comprueba que el programa nuevo entiende lo que la 0.1.0 dejó en `%LOCALAPPDATA%\\ThunderCup`: el
-archivo de preferencias con sus claves de entonces y el modelo liviano en su carpeta propia.
+comprueba que el programa nuevo entiende lo que la 0.1.0 dejó en su carpeta de datos: el archivo de
+preferencias con sus claves de entonces y el modelo liviano en su carpeta propia.
 """
 
 import json
 from pathlib import Path
 
-from thundercup.infrastructure.filesystem.preferences import (
+from videoscriptio.infrastructure.filesystem.preferences import (
     JsonPreferences,
     RememberedFolder,
     RememberedTheme,
     RememberedWindow,
 )
-from thundercup.infrastructure.transcription.models import MODELS, SMALL, LocalSpeechModels
+from videoscriptio.infrastructure.transcription.models import MODELS, SMALL, LocalSpeechModels
 
 # Lo que escribía la 0.1.0 (T09a): solo estas dos claves.
 V010_KEYS = {"output_dir", "speech_model_folder"}

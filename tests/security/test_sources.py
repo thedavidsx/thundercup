@@ -6,18 +6,18 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.media.arguments import restricted_input
-from thundercup.infrastructure.media.binaries import locate_binaries
-from thundercup.infrastructure.media.process import ProcessRunner
-from thundercup.infrastructure.security.source_validator import LocalSourceValidator
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.media.arguments import restricted_input
+from videoscriptio.infrastructure.media.binaries import locate_binaries
+from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.infrastructure.security.source_validator import LocalSourceValidator
 
 MP4 = b"\x00\x00\x00\x18ftypisom" + b"\0" * 32
 
 
 def rejection(source: str) -> ErrorCode:
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         LocalSourceValidator().validate(source)
     return caught.value.code
 
@@ -74,7 +74,7 @@ def test_playlists_never_reach_the_network(binaries, tmp_path):
     try:
         for path in (playlist, concat):
             command = [str(binaries.ffprobe), "-v", "error", *restricted_input(str(path))]
-            with pytest.raises(ThunderCupError):
+            with pytest.raises(VideoScriptioError):
                 ProcessRunner().run(command, timeout_s=10, max_output=1000)
     finally:
         server.shutdown()
@@ -99,9 +99,9 @@ def test_binaries_must_come_from_absolute_locations(tmp_path, monkeypatch):
     for name in ("ffmpeg", "ffprobe", "ffmpeg.exe", "ffprobe.exe"):
         (tmp_path / name).touch()
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         locate_binaries(None, None, ".")
-    with pytest.raises(ThunderCupError):  # la carpeta configurada manda aunque el PATH sirva
+    with pytest.raises(VideoScriptioError):  # la carpeta configurada manda aunque el PATH sirva
         locate_binaries(tmp_path / "otra", None, str(tmp_path))
     assert locate_binaries(None, None, str(tmp_path)).ffmpeg.is_absolute()
 

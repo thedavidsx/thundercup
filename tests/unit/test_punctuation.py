@@ -2,8 +2,8 @@
 
 import pytest
 
-from thundercup.domain.hallucination import Heard
-from thundercup.domain.punctuation import (
+from videoscriptio.domain.hallucination import Heard
+from videoscriptio.domain.punctuation import (
     DRY_MS,
     DRY_WORDS,
     GROWTH,

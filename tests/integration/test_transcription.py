@@ -8,14 +8,14 @@ import numpy as np
 import pytest
 
 from tests.support.synthetic_model import PHRASE, build
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.transcription.transcribe_video import TranscribeVideo
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.options import ExtractionOptions
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
-from thundercup.infrastructure.media.ffmpeg_audio import FFmpegAudioExtractor
-from thundercup.infrastructure.media.process import ProcessRunner
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.transcription.transcribe_video import TranscribeVideo
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.options import ExtractionOptions
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.infrastructure.media.ffmpeg_audio import FFmpegAudioExtractor
+from videoscriptio.infrastructure.media.process import ProcessRunner
 
 pytestmark = pytest.mark.media
 VOICE = Path(__file__).parents[1] / "resources" / "voz.ogg"
@@ -161,7 +161,7 @@ def test_without_a_model_nothing_is_downloaded(settings, binaries, limits, spoke
     transcribe = TranscribeVideo(
         FFmpegAudioExtractor(binaries, ProcessRunner(), limits), None, NoModels()
     )
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         transcribe.execute(
             media, OPTIONS, WorkspaceRoot(tmp_path).create(), Sink(), CancellationSource(), print
         )

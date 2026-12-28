@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).parents[2] / "src" / "thundercup"
+PACKAGE = Path(__file__).parents[2] / "src" / "videoscriptio"
 PRESENTATION = PACKAGE / "presentation"
 CATALOG = PRESENTATION / "themes" / "catalog.py"
 HEX = re.compile(r"#[0-9A-Fa-f]{3,8}\b")

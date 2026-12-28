@@ -1,13 +1,14 @@
 # Inventario de componentes (S10)
 
-Qué viaja en el paquete de Windows de ThunderCup, con su versión y licencia, y qué dijo la
+Qué viaja en el paquete de Windows de VideoScriptio, con su versión y licencia, y qué dijo la
 auditoría. Las versiones salen de `uv.lock` (versión fija y huellas); una prueba
 (`tests/unit/test_inventory.py`) falla si cambia una y esta tabla no. Las licencias son las que
 declara cada paquete en sus metadatos, leídas el 27-dic-2026. No es asesoría legal.
 
-**Producto: ThunderCup 0.2.0** (V1.1). Sin componentes nuevos respecto de la 0.1.0: `uv.lock` no
-cambió salvo la versión del propio producto. Los dos modelos de voz ya figuraban desde T11 y no
-viajan. Una prueba compara esta versión con `pyproject.toml`, `uv.lock` y `thundercup.__version__`.
+**Producto: VideoScriptio 0.2.0** (V1.1). Sin componentes nuevos respecto de la 0.1.0: `uv.lock` no
+cambió salvo la versión y el nombre del propio producto. Los dos modelos de voz ya figuraban desde
+T11 y no viajan. Una prueba compara esta versión con `pyproject.toml`, `uv.lock` y
+`videoscriptio.__version__`.
 
 **El código fuente de este repositorio es MIT. El paquete de Windows no se publica:** incluye
 componentes con otras licencias. Entregarlo a terceros exige antes revisar la de FFmpeg (GPL, ver
@@ -56,15 +57,15 @@ más abajo) y adjuntar los avisos de cada componente.
 | FFmpeg y ffprobe | 9.0.1 (compilación `essentials_build` de gyan.dev, instalada con winget) | **GPL** (la compilación usa `--enable-gpl`, no `--enable-nonfree`) | Se copian a `bin/` desde los del equipo que arma el paquete; no se versionan. Con otra compilación, esta fila cambia |
 | Qt | 6.12.1 | LGPL-3.0 o GPL | Dentro de las ruedas de PySide6 (DLL junto al programa, enlace dinámico) |
 | Copia de FFmpeg de Qt Multimedia | la de Qt 6.12.1 | LGPL-2.1 | Complemento `multimedia` de PySide6; solo reproduce archivos ya validados (D6) |
-| Bibliotecas de FFmpeg de OpenCV | la de opencv-python-headless 5.1.0.95 | LGPL-2.1 | Dentro de la rueda de OpenCV; ThunderCup no abre videos con OpenCV |
-| Bibliotecas de FFmpeg de PyAV (`_internal/av.libs`) | la de av 19.1.0 (avcodec 63) | **GPL**: la carpeta incluye `libx264` y `libx265`, que son GPL | Dentro de la rueda de av; faster-whisper las importa pero ThunderCup no las usa para leer archivos (D10). No se pueden quitar sin romper el motor de voz |
+| Bibliotecas de FFmpeg de OpenCV | la de opencv-python-headless 5.1.0.95 | LGPL-2.1 | Dentro de la rueda de OpenCV; VideoScriptio no abre videos con OpenCV |
+| Bibliotecas de FFmpeg de PyAV (`_internal/av.libs`) | la de av 19.1.0 (avcodec 63) | **GPL**: la carpeta incluye `libx264` y `libx265`, que son GPL | Dentro de la rueda de av; faster-whisper las importa pero VideoScriptio no las usa para leer archivos (D10). No se pueden quitar sin romper el motor de voz |
 | Python (intérprete) | 3.13 | PSF-2.0 | Lo incluye PyInstaller |
 | PyInstaller (cargador) | 6.22.3 | GPL-2.0 con excepción que permite empaquetar programas con otra licencia | Solo el cargador de los `.exe`; PyInstaller no se distribuye |
 | Modelo faster-whisper-small («Liviana») | revisión 536b0662… | MIT | **No viaja**: se descarga con consentimiento (D9), 486 MB |
 | Modelo faster-whisper-large-v3-turbo («Precisa», recomendada) | revisión 0a363e91… | MIT | **No viaja**: se descarga con consentimiento y verificación de huellas (D20), 1,6 GB |
 | Silero VAD (modelo de detección de voz) | el de faster-whisper 1.2.1 | MIT | Dentro de la rueda de faster-whisper |
 | Bitstream Vera y Vera Bold | la de reportlab 5.2.0 | Licencia libre de Bitstream Vera (se puede incrustar y redistribuir; no se vende sola) | Dentro de reportlab; se incrusta en el PDF (D15) |
-| Icono y logotipo de ThunderCup | 1 | Propios del proyecto | `presentation/resources` |
+| Icono y logotipo de VideoScriptio | 1 | Propios del proyecto | `presentation/resources` |
 
 Tipografía de la interfaz: Segoe UI, o la que haya en el equipo (`DM Sans`, `Noto Sans`, `DejaVu
 Sans`). No se distribuye ninguna.
@@ -73,7 +74,7 @@ Sans`). No se distribuye ninguna.
 
 - **FFmpeg.** El que se copia a `bin/` fue compilado con `--enable-gpl` (la compilación de Gyan
   lo está), y las bibliotecas de PyAV traen `libx264` y `libx265`: el paquete lleva dos
-  conjuntos de FFmpeg bajo GPL. ThunderCup ejecuta `bin/` como programa aparte, sin enlazarlo, y
+  conjuntos de FFmpeg bajo GPL. VideoScriptio ejecuta `bin/` como programa aparte, sin enlazarlo, y
   no usa las de PyAV; aun así, entregar el paquete obliga a ofrecer el código fuente de esas
   compilaciones. Por eso es solo para uso propio. No se verificó el texto exacto de cada licencia
   dentro de las DLL: la clasificación sale de los metadatos de los paquetes y de lo que contiene
@@ -95,7 +96,7 @@ vulnerabilidades sí puede haber cambiado desde esa corrida.
 | CVE-2026-137940 | pillow 13.0.0 | **Aceptado** |
 
 CVE-2026-137940 no tiene versión corregida (revisado el 27-dic-2026). Afecta a `ImageMath` y a
-TIFF manipulados. ThunderCup no usa `ImageMath`, no importa Pillow directamente y ReportLab solo
+TIFF manipulados. VideoScriptio no usa `ImageMath`, no importa Pillow directamente y ReportLab solo
 le entrega JPEG que genera el propio programa (`infrastructure/exporters/pdf.py`). La excepción
 está en `tools/audit.py`, solo para ese identificador y con su motivo. Hay que volver a mirar
 cuando Pillow publique una versión corregida; ahí se quita la excepción.

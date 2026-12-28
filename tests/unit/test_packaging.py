@@ -49,23 +49,23 @@ def test_the_full_check_runs_the_shared_audit():
 
 
 def test_the_recipe_builds_the_two_executables_the_settings_expect():
-    recipe = (ROOT / "packaging" / "thundercup.spec").read_text("utf-8")
-    assert 'name="ThunderCup"' in recipe
-    assert 'name="thundercup-voz"' in recipe  # el nombre que espera bootstrap/settings.py
-    assert "ThunderCup.ico" in recipe
-    settings = (ROOT / "src" / "thundercup" / "bootstrap" / "settings.py").read_text("utf-8")
-    assert "thundercup-voz" in settings
+    recipe = (ROOT / "packaging" / "videoscriptio.spec").read_text("utf-8")
+    assert 'name="VideoScriptio"' in recipe
+    assert 'name="videoscriptio-voz"' in recipe  # el nombre que espera bootstrap/settings.py
+    assert "VideoScriptio.ico" in recipe
+    settings = (ROOT / "src" / "videoscriptio" / "bootstrap" / "settings.py").read_text("utf-8")
+    assert "videoscriptio-voz" in settings
 
 
 def test_the_recipe_does_not_ship_ffmpeg_models_or_user_material():
-    recipe = (ROOT / "packaging" / "thundercup.spec").read_text("utf-8").lower()
+    recipe = (ROOT / "packaging" / "videoscriptio.spec").read_text("utf-8").lower()
     assert "ffmpeg" not in recipe.replace("# ffmpeg y ffprobe no se incluyen", "")
     assert "model.bin" not in recipe
 
 
 def test_the_build_tool_knows_where_everything_goes():
     build = load_tool("build")
-    assert build.APP.name == "ThunderCup" and build.zip_path().suffix == ".zip"
+    assert build.APP.name == "VideoScriptio" and build.zip_path().suffix == ".zip"
     assert "bin/ffmpeg.exe" in build.EXPECTED_FILES and "bin/ffprobe.exe" in build.EXPECTED_FILES
     assert build.GUIDE.is_file() and build.INVENTORY.is_file() and build.INSTALLER.is_file()
 
@@ -97,7 +97,7 @@ def test_a_previous_package_that_escapes_its_folder_is_refused(tmp_path):
     build = load_tool("build")
     archive = tmp_path / "anterior.zip"
     with zipfile.ZipFile(archive, "w") as zipped:
-        zipped.writestr("ThunderCup-0/ThunderCup.exe", b"x")
+        zipped.writestr("VideoScriptio-0/VideoScriptio.exe", b"x")
         zipped.writestr("../fuera.txt", b"no debe salir")
     with pytest.raises(ValueError):
         build.extract_package(archive, tmp_path / "destino")
@@ -110,16 +110,17 @@ def test_a_previous_package_is_extracted_to_its_own_folder(tmp_path):
     build = load_tool("build")
     archive = tmp_path / "anterior.zip"
     with zipfile.ZipFile(archive, "w") as zipped:
-        zipped.writestr("ThunderCup-0.1.0/ThunderCup.exe", b"x")
+        zipped.writestr("VideoScriptio-0.1.0/VideoScriptio.exe", b"x")
     top = build.extract_package(archive, tmp_path / "destino")
-    assert top.name == "ThunderCup-0.1.0" and (top / "ThunderCup.exe").read_bytes() == b"x"
+    assert top.name == "VideoScriptio-0.1.0"
+    assert (top / "VideoScriptio.exe").read_bytes() == b"x"
 
 
 def test_the_archive_description_has_its_exact_size_and_sha256(tmp_path):
     import hashlib
 
     build = load_tool("build")
-    archive = tmp_path / "ThunderCup-9-win64.zip"
+    archive = tmp_path / "VideoScriptio-9-win64.zip"
     archive.write_bytes(b"contenido" * 500_000)  # más de un bloque de lectura
     line = build.describe_archive(archive)
     assert f"{archive.stat().st_size} bytes" in line
@@ -133,7 +134,7 @@ def test_the_upgrade_check_tells_a_changed_or_lost_file_from_a_new_one(tmp_path)
     (tmp_path / "preferencias.json").write_text("{}", "utf-8")
     before = build.file_digests(tmp_path)
     (tmp_path / "registro").mkdir()
-    (tmp_path / "registro" / "thundercup.log").write_text("nuevo", "utf-8")
+    (tmp_path / "registro" / "videoscriptio.log").write_text("nuevo", "utf-8")
     assert build.intact(tmp_path, before)  # un archivo nuevo no cuenta
     (tmp_path / "preferencias.json").write_text('{"x": "y"}', "utf-8")
     assert not build.intact(tmp_path, before)  # uno cambiado, sí
@@ -155,24 +156,30 @@ def test_the_smoke_test_environment_has_no_python_and_keeps_user_data_apart(tmp_
 # --- Instalador por usuario --------------------------------------------------------------------
 
 
-@pytest.fixture
-def payload(tmp_path):
-    """Una carpeta con la forma del paquete, sin los binarios de verdad."""
-    build = load_tool("build")
-    folder = tmp_path / "ZIP" / "ThunderCup-0"
+def program_folder(folder: Path, program: str, voice: str) -> Path:
+    """Una carpeta con la forma del programa instalado, sin los binarios de verdad."""
     (folder / "_internal").mkdir(parents=True)
     (folder / "_internal" / "lib.dll").write_bytes(b"x")
     (folder / "bin").mkdir()
     (folder / "bin" / "ffmpeg.exe").write_bytes(b"x")
-    for name in ("ThunderCup.exe", "thundercup-voz.exe"):
-        (folder / name).write_bytes(b"x")
+    for name in (program, voice):
+        (folder / f"{name}.exe").write_bytes(b"x")
+    return folder
+
+
+@pytest.fixture
+def payload(tmp_path):
+    """El paquete descomprimido, con su instalador."""
+    build = load_tool("build")
+    folder = tmp_path / "ZIP" / "VideoScriptio-0"
+    program_folder(folder, "VideoScriptio", "videoscriptio-voz")
     build.copy_text(build.INSTALLER, folder / "instalar.ps1")
     return folder
 
 
 def install(build, payload, where, *, remove=False, script=None):
     return build.run_installer(
-        script or payload / "instalar.ps1", where / "Programs" / "ThunderCup",
+        script or payload / "instalar.ps1", where / "Programs" / "VideoScriptio",
         where / "Escritorio", where / "Menu", remove=remove,
     )  # fmt: skip
 
@@ -182,29 +189,29 @@ def test_the_installer_copies_for_the_user_and_creates_both_shortcuts(payload, t
     build = load_tool("build")
     result = install(build, payload, tmp_path)
     assert result.returncode == 0, result.stderr
-    target = tmp_path / "Programs" / "ThunderCup"
-    assert (target / "ThunderCup.exe").is_file() and (target / "bin" / "ffmpeg.exe").is_file()
+    target = tmp_path / "Programs" / "VideoScriptio"
+    assert (target / "VideoScriptio.exe").is_file() and (target / "bin" / "ffmpeg.exe").is_file()
     for folder in ("Escritorio", "Menu"):
-        link = tmp_path / folder / "ThunderCup.lnk"
-        assert build.shortcut_target(link) == str(target / "ThunderCup.exe")
+        link = tmp_path / folder / "VideoScriptio.lnk"
+        assert build.shortcut_target(link) == str(target / "VideoScriptio.exe")
 
 
 @windows_only
 def test_reinstalling_replaces_the_program_and_removing_keeps_the_person_data(payload, tmp_path):
     build = load_tool("build")
-    data = tmp_path / "Local" / "ThunderCup" / "modelos" / "mio.bin"
-    document = tmp_path / "Documentos" / "ThunderCup" / "salida.pdf"
+    data = tmp_path / "Local" / "VideoScriptio" / "modelos" / "mio.bin"
+    document = tmp_path / "Documentos" / "VideoScriptio" / "salida.pdf"
     for kept in (data, document):
         kept.parent.mkdir(parents=True)
         kept.write_text("de la persona", "utf-8")
     assert install(build, payload, tmp_path).returncode == 0
-    stale = tmp_path / "Programs" / "ThunderCup" / "viejo.txt"
+    stale = tmp_path / "Programs" / "VideoScriptio" / "viejo.txt"
     stale.write_text("de una versión anterior", "utf-8")
     assert install(build, payload, tmp_path).returncode == 0
     assert not stale.exists()
     removal = install(build, payload, tmp_path, remove=True)
     assert removal.returncode == 0, removal.stderr
-    assert not (tmp_path / "Programs" / "ThunderCup").exists()
+    assert not (tmp_path / "Programs" / "VideoScriptio").exists()
     assert not list(tmp_path.glob("Escritorio/*.lnk")) and not list(tmp_path.glob("Menu/*.lnk"))
     assert data.read_text("utf-8") == document.read_text("utf-8") == "de la persona"
 
@@ -214,13 +221,13 @@ def test_the_installer_refuses_to_delete_or_overwrite_a_folder_that_is_not_its_o
     payload, tmp_path
 ):
     build = load_tool("build")
-    stranger = tmp_path / "Programs" / "ThunderCup"
+    stranger = tmp_path / "Programs" / "VideoScriptio"
     stranger.mkdir(parents=True)
-    (stranger / "tesoro.txt").write_text("no es de ThunderCup", "utf-8")
+    (stranger / "tesoro.txt").write_text("de otra cosa", "utf-8")
     for remove in (False, True):
         result = install(build, payload, tmp_path, remove=remove)
         assert result.returncode != 0
-        assert (stranger / "tesoro.txt").read_text("utf-8") == "no es de ThunderCup"
+        assert (stranger / "tesoro.txt").read_text("utf-8") == "de otra cosa"
 
 
 @windows_only
@@ -238,10 +245,10 @@ def test_the_installer_refuses_to_run_outside_an_unpacked_package(payload, tmp_p
 
 
 def test_the_guide_names_the_real_screens_buttons_and_options():
-    from thundercup.presentation.components.header import STAGES
-    from thundercup.presentation.themes.catalog import CHOICES
-    from thundercup.presentation.viewmodels.configure import LANGUAGES, METHODS
-    from thundercup.presentation.viewmodels.export import FORMAT_ROWS
+    from videoscriptio.presentation.components.header import STAGES
+    from videoscriptio.presentation.themes.catalog import CHOICES
+    from videoscriptio.presentation.viewmodels.configure import LANGUAGES, METHODS
+    from videoscriptio.presentation.viewmodels.export import FORMAT_ROWS
 
     guide = (ROOT / "docs" / "guia_de_uso.md").read_text("utf-8")
     names = [
@@ -253,7 +260,7 @@ def test_the_guide_names_the_real_screens_buttons_and_options():
         "Elegir carpeta", "Reintentar", "Cancelar", "Mostrar tiempos en los documentos",
         "Agrupar los archivos en un ZIP", "Evitar imágenes repetidas", "Transcripción de audio",
         "Capturas de pantalla", "instalar.ps1", "-Quitar", "Tema", "Ctrl+K",
-        "Actualizar desde la versión 0.1.0", "Cuánto tarda", "Puntuación",
+        "Si venías de", "Cuánto tarda", "Puntuación",
         *(name for _, name in CHOICES),
     ]  # fmt: skip
     assert [name for name in names if name not in guide] == []

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).parents[2]
-PACKAGE = ROOT / "src" / "thundercup"
+PACKAGE = ROOT / "src" / "videoscriptio"
 CORE = [*(PACKAGE / "domain").rglob("*.py"), *(PACKAGE / "application").rglob("*.py")]
 WRITING_CALLS = {
     "open", "write_text", "write_bytes", "unlink", "mkdir", "rename", "touch", "exec", "eval",
@@ -56,18 +56,18 @@ def test_import_contracts_hold():
 @pytest.mark.parametrize(
     ("module", "forbidden"),
     [
-        ("domain/timeline.py", "import thundercup.application.ports.media"),
+        ("domain/timeline.py", "import videoscriptio.application.ports.media"),
         ("application/video/open_video.py", "import PySide6.QtCore"),
         ("application/video/open_video.py", "import subprocess"),
-        ("presentation/viewmodels/session.py", "import thundercup.infrastructure.media.process"),
-        ("infrastructure/media/limits.py", "import thundercup.bootstrap.settings"),
+        ("presentation/viewmodels/session.py", "import videoscriptio.infrastructure.media.process"),
+        ("infrastructure/media/limits.py", "import videoscriptio.bootstrap.settings"),
     ],
 )
 def test_the_checker_detects_a_violation(tmp_path, module, forbidden):
     """La infracción vive en una copia temporal; el árbol real no se toca."""
     shutil.copytree(ROOT / "src", tmp_path / "src")
     shutil.copy(ROOT / "pyproject.toml", tmp_path)
-    target = tmp_path / "src" / "thundercup" / module
+    target = tmp_path / "src" / "videoscriptio" / module
     target.write_text(f"{target.read_text('utf8')}\n{forbidden}\n", "utf8")
     result = lint_imports(tmp_path)
     assert result.returncode == 1, result.stdout + result.stderr

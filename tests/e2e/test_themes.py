@@ -33,20 +33,20 @@ from tests.support.contrast import (
     pixels,
     ratios,
 )
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.options import CaptureMethod
-from thundercup.domain.segments import RawSegment
-from thundercup.presentation.components.form import CheckBox, ComboBox
-from thundercup.presentation.components.gallery import CAPTURE
-from thundercup.presentation.components.header import StepButton
-from thundercup.presentation.components.timeline import Timeline
-from thundercup.presentation.components.transcript import SEGMENT
-from thundercup.presentation.components.widgets import Card, button, label
-from thundercup.presentation.themes.active import current
-from thundercup.presentation.themes.catalog import CONTRAST, DARK, LIGHT, MIDNIGHT, THEMES
-from thundercup.presentation.viewmodels.processing import State
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.presentation.components.form import CheckBox, ComboBox
+from videoscriptio.presentation.components.gallery import CAPTURE
+from videoscriptio.presentation.components.header import StepButton
+from videoscriptio.presentation.components.timeline import Timeline
+from videoscriptio.presentation.components.transcript import SEGMENT
+from videoscriptio.presentation.components.widgets import Card, button, label
+from videoscriptio.presentation.themes.active import current
+from videoscriptio.presentation.themes.catalog import CONTRAST, DARK, LIGHT, MIDNIGHT, THEMES
+from videoscriptio.presentation.viewmodels.processing import State
 
 pytestmark = pytest.mark.media
 LINES = [
@@ -256,7 +256,9 @@ def test_states_that_the_stages_hide_are_readable(window, theme):
 def test_dialogs_and_menus_are_readable(window, theme):
     window.themes.preview(theme.key)
     needed = TEXT_HIGH if theme is CONTRAST else TEXT
-    box = QMessageBox(QMessageBox.Icon.Warning, "ThunderCup", "¿Procesar de nuevo?", parent=window)
+    box = QMessageBox(
+        QMessageBox.Icon.Warning, "VideoScriptio", "¿Procesar de nuevo?", parent=window
+    )
     box.setInformativeText("Se reemplazarán el texto, las capturas y las correcciones actuales.")
     box.addButton("Procesar de nuevo", QMessageBox.ButtonRole.DestructiveRole)
     box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)

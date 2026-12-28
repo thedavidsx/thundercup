@@ -4,8 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
-from thundercup.infrastructure.image_processing.changes import ChangeTracker, Thresholds
-from thundercup.infrastructure.image_processing.processor import OpenCvImageProcessor
+from videoscriptio.infrastructure.image_processing.changes import ChangeTracker, Thresholds
+from videoscriptio.infrastructure.image_processing.processor import OpenCvImageProcessor
 
 RATE = 4
 

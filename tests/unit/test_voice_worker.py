@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from thundercup.domain.voice_prompt import EXAMPLES
-from thundercup.infrastructure.transcription.worker import (
+from videoscriptio.domain.voice_prompt import EXAMPLES
+from videoscriptio.infrastructure.transcription.worker import (
     DETECT_SEGMENTS,
     PROMPT_TOKENS,
     RATE,

@@ -6,9 +6,9 @@ import pytest
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtMultimedia import QAudioDevice, QAudioOutput, QMediaDevices
 
-from thundercup.domain.media import Media
-from thundercup.presentation.components.audio_route import AudioRoute
-from thundercup.presentation.components.player import VideoPlayer
+from videoscriptio.domain.media import Media
+from videoscriptio.presentation.components.audio_route import AudioRoute
+from videoscriptio.presentation.components.player import VideoPlayer
 
 
 class Device:

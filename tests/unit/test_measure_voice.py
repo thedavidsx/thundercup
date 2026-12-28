@@ -75,8 +75,8 @@ def test_the_quarters_show_whether_the_marks_hold_as_the_audio_advances():
 
 
 def test_the_example_is_detected_in_a_result():
-    from thundercup.domain.phrases import RawWord
-    from thundercup.domain.voice_prompt import example_for
+    from videoscriptio.domain.phrases import RawWord
+    from videoscriptio.domain.voice_prompt import example_for
 
     example = example_for("es")
     leaked = tool.Run(words=[RawWord(0, 1000, " " + example)])

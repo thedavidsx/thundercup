@@ -5,12 +5,12 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QPlainTextEdit, QStyleOptionViewItem
 
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.options import CaptureMethod
-from thundercup.domain.segments import RawSegment
-from thundercup.presentation.components.gallery import CaptureDelegate
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.presentation.components.gallery import CaptureDelegate
 
 pytestmark = pytest.mark.media
 LINES = [

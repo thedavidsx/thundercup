@@ -11,12 +11,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from thundercup.application.ports.jobs import Progress, Stage
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.bootstrap.settings import load_settings
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.application.ports.jobs import Progress, Stage
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.bootstrap.settings import load_settings
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 
 def peak_memory_mb() -> int:

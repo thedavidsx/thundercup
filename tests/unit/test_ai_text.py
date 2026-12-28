@@ -2,10 +2,14 @@
 
 from dataclasses import replace
 
-from thundercup.application.exports.ai_text import PARAGRAPH_CHARS, PARAGRAPH_GAP_MS, build_ai_text
-from thundercup.application.synchronization.review import Review
-from thundercup.domain.job import JobResult
-from thundercup.domain.segments import RawSegment, Segment, normalize
+from videoscriptio.application.exports.ai_text import (
+    PARAGRAPH_CHARS,
+    PARAGRAPH_GAP_MS,
+    build_ai_text,
+)
+from videoscriptio.application.synchronization.review import Review
+from videoscriptio.domain.job import JobResult
+from videoscriptio.domain.segments import RawSegment, Segment, normalize
 
 
 def seg(number, start_s, end_s, text, edited=None):

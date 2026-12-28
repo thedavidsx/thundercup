@@ -1,6 +1,6 @@
-# ThunderCup · Guía de uso (versión 0.2.0)
+# VideoScriptio · Guía de uso (versión 0.2.0)
 
-ThunderCup convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
+VideoScriptio convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
 lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
 
 No graba, no necesita cuenta y no envía tus videos a ninguna parte. Todo se procesa en tu equipo.
@@ -10,7 +10,7 @@ No graba, no necesita cuenta y no envía tus videos a ninguna parte. Todo se pro
 - Windows 10 u 11 de 64 bits. Fue probado en Windows 11.
 - Unos 2 GB libres mientras instalas (el ZIP, la carpeta descomprimida y la copia instalada; al
   terminar puedes borrar las dos primeras) y espacio para el video que vas a trabajar. Mientras
-  procesa, ThunderCup guarda archivos temporales y avisa si falta espacio.
+  procesa, VideoScriptio guarda archivos temporales y avisa si falta espacio.
 - Para transcribir, un modelo de voz: el **preciso** (recomendado, 1,6 GB) o el **liviano**
   (486 MB). Se descarga una sola vez, y solo si tú lo aceptas. Es lo único que usa internet.
 - Idealmente 8 GB de memoria RAM o más. La transcripción usa varios gigas.
@@ -26,23 +26,20 @@ No necesitas instalar Python ni FFmpeg: vienen incluidos.
 
    Para hacerlo fácil: abre la carpeta en el Explorador, escribe `powershell` en la barra de
    direcciones y pulsa Enter; luego pega el comando.
-3. Al terminar verás un acceso directo llamado ThunderCup en el escritorio y en el menú Inicio.
+3. Al terminar verás un acceso directo llamado VideoScriptio en el escritorio y en el menú Inicio.
 
-El instalador copia el programa a `%LOCALAPPDATA%\Programs\ThunderCup`, en tu usuario. No toca
+El instalador copia el programa a `%LOCALAPPDATA%\Programs\VideoScriptio`, en tu usuario. No toca
 nada del sistema ni de otros usuarios. No lo ejecutes como administrador.
 
-Si prefieres no instalar, también puedes abrir `ThunderCup.exe` directamente desde la carpeta
+Si prefieres no instalar, también puedes abrir `VideoScriptio.exe` directamente desde la carpeta
 descomprimida. Funciona igual.
 
-### Actualizar desde la versión 0.1.0
+### Si venías de ThunderCup
 
-1. **Cierra ThunderCup** (Windows no deja reemplazar un programa abierto).
-2. Descomprime el ZIP nuevo y ejecuta el mismo comando de arriba desde su carpeta.
-
-El instalador reemplaza solo la carpeta del programa. **No toca** tus preferencias (carpeta de
-destino, tema, tamaño de la ventana, modelo elegido), tus modelos de voz ni lo que exportaste: viven
-en `%LOCALAPPDATA%\ThunderCup` y en Documentos. Si la actualización falla a medias, vuelve a
-ejecutar el comando con el ZIP nuevo.
+1. Cierra ThunderCup e instala como arriba: queda VideoScriptio y, comprobada la copia, se quita ThunderCup.
+2. Al abrirlo, tus preferencias, tema y modelos pasan de `%LOCALAPPDATA%\ThunderCup` a `%LOCALAPPDATA%\VideoScriptio`, sin volver a descargar.
+3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
+4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
 
 **Qué cambió en la 0.2.0:** modelo de voz **Precisa** (recomendado) además de la liviana; la
 transcripción sale en frases completas y con puntuación, también en videos largos; el campo
@@ -80,7 +77,7 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
     comas, para que se escriban bien. No se guardan ni se registran.
   - **Puntuación.** El modelo preciso copia el estilo de lo que ya escribió, así que arranca con
     un ejemplo de frases bien puntuadas (en español, inglés y portugués). Si en un video largo pasa
-    más de un minuto de habla sin un solo punto, ThunderCup vuelve a transcribir ese tramo una vez,
+    más de un minuto de habla sin un solo punto, VideoScriptio vuelve a transcribir ese tramo una vez,
     con el ejemplo, y deja la versión que puntúa mejor. En otros idiomas no hay ejemplo y el
     modelo trabaja sin arrastrar el texto anterior. Esto puede sumar algo de tiempo, y nada de esto
     inventa ni quita palabras. Un hablante que casi no hace pausas puede seguir saliendo con pocos
@@ -94,7 +91,7 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
   - **Evitar imágenes repetidas** descarta las que quedan casi iguales.
 
 En el cuadro **Destino** ves dónde se guardará todo. **Elegir carpeta** la cambia. Si no eliges
-otra, es la carpeta `ThunderCup` dentro de Documentos.
+otra, es la carpeta `VideoScriptio` dentro de Documentos.
 
 Cuando esté listo, pulsa **Procesar video**.
 
@@ -104,12 +101,12 @@ Cuando esté listo, pulsa **Procesar video**.
 pruebas (4 hilos del procesador) el modelo **preciso** tardó entre 55 y 85 segundos por cada minuto
 de audio (según el día y la carga del equipo), así que un video de una hora tarda entre una hora y
 hora y media; el **liviano** tardó unos 22 segundos por minuto. Las capturas son mucho más rápidas: buscar los cambios de pantalla en un video
-de 3 minutos tomó unos 9 segundos. Tu equipo puede ser más lento o más rápido. Cuando ThunderCup ya
+de 3 minutos tomó unos 9 segundos. Tu equipo puede ser más lento o más rápido. Cuando VideoScriptio ya
 midió el suyo, lo muestra junto a cada modelo. Para un video largo, deja el computador conectado y
 sin otro trabajo pesado; puedes cancelar cuando quieras.
 
 Verás el avance. Puedes pulsar **Cancelar** cuando quieras; lo que ya se alcanzó a obtener se
-conserva. Si algo falla, **Reintentar** repite solo lo que no terminó. Al terminar, ThunderCup te
+conserva. Si algo falla, **Reintentar** repite solo lo que no terminó. Al terminar, VideoScriptio te
 lleva a revisar lo obtenido.
 
 ### 4. Revisar
@@ -145,11 +142,11 @@ Los formatos que no tienen contenido (por ejemplo TXT sin texto) aparecen deshab
 motivo. La pantalla muestra la carpeta final y los archivos que se van a escribir antes de que
 pulses **Exportar**. **Cambiar carpeta** elige otro destino.
 
-ThunderCup nunca pisa lo que ya existe: si la carpeta ya existe, crea «nombre (2)». Al terminar,
+VideoScriptio nunca pisa lo que ya existe: si la carpeta ya existe, crea «nombre (2)». Al terminar,
 **Abrir carpeta** la muestra en el Explorador y **Nuevo video** vuelve al inicio.
 
 El PDF usa una sola tipografía. Los caracteres que no tiene (por ejemplo emojis o algunos
-idiomas asiáticos) salen como «?», y ThunderCup te avisa cuáles fueron.
+idiomas asiáticos) salen como «?», y VideoScriptio te avisa cuáles fueron.
 
 ### Cambiar el tema
 
@@ -161,27 +158,27 @@ entre claro y oscuro. Cambiar de tema no interrumpe el video ni un proceso en cu
 exportados no cambian con el tema.
 
 El sonido del video sale por la salida de audio que Windows tenga como predeterminada, también si
-conectas o quitas unos audífonos con ThunderCup abierto.
+conectas o quitas unos audífonos con VideoScriptio abierto.
 
 ## Dónde queda cada cosa
 
-- **Programa:** `%LOCALAPPDATA%\Programs\ThunderCup`.
-- **Modelos de voz:** `%LOCALAPPDATA%\ThunderCup\modelos`.
-- **Archivos temporales de cada trabajo:** `%LOCALAPPDATA%\ThunderCup\trabajos`. ThunderCup los
+- **Programa:** `%LOCALAPPDATA%\Programs\VideoScriptio`.
+- **Modelos de voz:** `%LOCALAPPDATA%\VideoScriptio\modelos`.
+- **Archivos temporales de cada trabajo:** `%LOCALAPPDATA%\VideoScriptio\trabajos`. VideoScriptio los
   limpia solo; los que queden de un cierre brusco se borran al abrir el programa de nuevo.
-- **Registro de actividad:** `%LOCALAPPDATA%\ThunderCup\registro`. Solo guarda etapas, tiempos y
+- **Registro de actividad:** `%LOCALAPPDATA%\VideoScriptio\registro`. Solo guarda etapas, tiempos y
   códigos; no guarda el texto de tus videos ni las rutas de tus archivos.
-- **Lo que exportas:** la carpeta de destino (por defecto, Documentos\ThunderCup).
+- **Lo que exportas:** la carpeta de destino (por defecto, Documentos\VideoScriptio).
 
 Para llegar a `%LOCALAPPDATA%`, pega ese nombre en la barra de direcciones del Explorador.
 
 ## Privacidad
 
 - Tus videos, textos e imágenes no salen de este equipo.
-- ThunderCup no envía estadísticas ni abre conexiones por su cuenta.
+- VideoScriptio no envía estadísticas ni abre conexiones por su cuenta.
 - La única conexión es la descarga del modelo, y solo después de que aceptas verla y confirmarla.
   Se comprueba que el archivo sea el esperado; si no coincide, se descarta.
-- Los archivos de video se tratan como datos: ThunderCup nunca ejecuta nada que venga dentro de
+- Los archivos de video se tratan como datos: VideoScriptio nunca ejecuta nada que venga dentro de
   un video, de sus subtítulos o de lo que se dice en él.
 
 ## Desinstalar
@@ -191,12 +188,12 @@ En PowerShell, desde la carpeta descomprimida (o desde la carpeta instalada):
     powershell -ExecutionPolicy Bypass -File instalar.ps1 -Quitar
 
 Esto borra el programa y los dos accesos directos. **No** borra tus modelos de voz ni tus
-documentos exportados. Si también quieres borrarlos, hazlo tú: `%LOCALAPPDATA%\ThunderCup` y la
+documentos exportados. Si también quieres borrarlos, hazlo tú: `%LOCALAPPDATA%\VideoScriptio` y la
 carpeta de destino.
 
 ## Si algo no anda
 
-- **«Falta FFmpeg»**: la carpeta `bin`, junto a `ThunderCup.exe`, debe tener `ffmpeg.exe` y
+- **«Falta FFmpeg»**: la carpeta `bin`, junto a `VideoScriptio.exe`, debe tener `ffmpeg.exe` y
   `ffprobe.exe`. Si la borraste, vuelve a descomprimir el ZIP.
 - **«Falta el modelo de voz»**: descarga uno o elige uno de tu equipo, como se explica arriba. O
   desmarca la transcripción y saca solo capturas.
@@ -205,12 +202,12 @@ carpeta de destino.
 - **«Este equipo no puede reproducirlo»**: igual puedes extraer texto e imágenes; solo falla la
   vista previa.
 - **«No hay espacio suficiente»**: libera espacio en el disco donde está tu usuario y reintenta.
-- **No abre o se cierra al iniciar**: prueba abrir `ThunderCup.exe` directamente. Si tu antivirus
+- **No abre o se cierra al iniciar**: prueba abrir `VideoScriptio.exe` directamente. Si tu antivirus
   lo bloquea, revisa su cuarentena: el programa no está firmado.
-- **Si cierras la ventana a mitad de un proceso**, ThunderCup pregunta antes de cancelar y no
+- **Si cierras la ventana a mitad de un proceso**, VideoScriptio pregunta antes de cancelar y no
   deja archivos a medias en la carpeta de destino.
 
-## Lo que ThunderCup no hace
+## Lo que VideoScriptio no hace
 
 No graba pantalla ni cámara, no entiende el contenido del video más allá de pasar la voz a texto
 y detectar cambios de imagen, y no funciona con direcciones web. En videos de filmaciones,

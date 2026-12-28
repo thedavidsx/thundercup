@@ -20,7 +20,7 @@ ROOT = Path(__file__).parents[1]
 ACCEPTED: dict[str, str] = {
     "CVE-2026-137940": (
         "pillow 13.0.0, sin versión corregida (revisado el 26 y el 27-dic-2026). Afecta a "
-        "ImageMath y a TIFF manipulados; ThunderCup no usa ImageMath y Pillow solo lee JPEG que "
+        "ImageMath y a TIFF manipulados; VideoScriptio no usa ImageMath y Pillow solo lee JPEG que "
         "genera el propio programa. Volver a mirar cuando haya versión corregida."
     ),
 }

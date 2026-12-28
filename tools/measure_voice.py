@@ -42,17 +42,17 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from measure_captures import peak_memory_mb
 
-from thundercup.application.exports.ai_text import build_ai_text
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.transcription.manage_model import ManageSpeechModel
-from thundercup.bootstrap.settings import Settings, load_settings
-from thundercup.domain.phrases import RawWord, group_phrases
-from thundercup.domain.voice_prompt import echoes_example, example_for
-from thundercup.infrastructure.filesystem.preferences import JsonPreferences
-from thundercup.infrastructure.media.binaries import locate_binaries
-from thundercup.infrastructure.media.process import ProcessRunner, _environment
-from thundercup.infrastructure.transcription.download import HttpsDownloader
-from thundercup.infrastructure.transcription.models import MODELS, LocalSpeechModels, recognize
+from videoscriptio.application.exports.ai_text import build_ai_text
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.transcription.manage_model import ManageSpeechModel
+from videoscriptio.bootstrap.settings import Settings, load_settings
+from videoscriptio.domain.phrases import RawWord, group_phrases
+from videoscriptio.domain.voice_prompt import echoes_example, example_for
+from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.media.binaries import locate_binaries
+from videoscriptio.infrastructure.media.process import ProcessRunner, _environment
+from videoscriptio.infrastructure.transcription.download import HttpsDownloader
+from videoscriptio.infrastructure.transcription.models import MODELS, LocalSpeechModels, recognize
 
 REFERENCE = Path(__file__).parent / "medicion" / "referencia_es.txt"
 RATE = 16_000
@@ -560,7 +560,7 @@ def compare(
     el texto solo se escribe en la carpeta que la persona indicó.
     """
     start_s, length_s = fragment
-    work = Path(tempfile.mkdtemp(prefix="thundercup-comparar-"))
+    work = Path(tempfile.mkdtemp(prefix="videoscriptio-comparar-"))
     try:
         wav = work / "tramo.wav"
         prepare(source, wav, settings, start_s, length_s)
@@ -615,7 +615,7 @@ def main() -> None:
     if options.comparar:
         compare_main(parser, settings, options)
         return
-    work = options.sintetizar or Path(tempfile.mkdtemp(prefix="thundercup-voz-"))
+    work = options.sintetizar or Path(tempfile.mkdtemp(prefix="videoscriptio-voz-"))
     if options.sintetizar:
         audio, reference = synthesize(work, settings)
     elif options.audio and options.referencia:

@@ -28,7 +28,7 @@ tool = load_tool()
 
 
 def temporary_folders():
-    return set(Path(tempfile.gettempdir()).glob("thundercup-comparar-*"))
+    return set(Path(tempfile.gettempdir()).glob("videoscriptio-comparar-*"))
 
 
 @pytest.fixture(scope="module")

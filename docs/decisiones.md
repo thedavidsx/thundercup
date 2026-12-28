@@ -582,3 +582,35 @@ con el ZIP de la 0.1.0 construido en T09a, con datos de la persona sintéticos (
 nombre de carpeta real); no se bajó el modelo liviano de verdad, no se probó con el programa abierto
 (Windows no deja reemplazar un `.exe` en uso: la guía pide cerrarlo) ni con un usuario estándar. (6)
 El paquete sigue sin firmar y es solo para uso propio (D18).
+
+## D23 · El producto pasa a llamarse VideoScriptio
+
+**Qué cambia.** Producto, paquete, comando, ejecutables, variable de FFmpeg, identificador de Windows,
+icono, receta y ZIP usan el nombre nuevo. El dibujo del logotipo y la versión no cambian. Las
+decisiones anteriores conservan el nombre de su momento. Queda escrito el anterior solo donde hace
+falta reconocerlo: la migración, el instalador, la guía y sus pruebas; `tests/unit/test_product_name.py`
+lo vigila.
+
+**Datos.** Al abrir, antes de leer preferencias, crear el registro o buscar modelos,
+`infrastructure/filesystem/migration.py` renombra la carpeta de datos anterior a `VideoScriptio`. Es un
+solo cambio de nombre en el mismo disco: o pasa todo o no pasa nada, y no copia los modelos. Si ya
+existe la nueva, se usa y la anterior no se toca. Si no se puede renombrar (el programa anterior
+abierto, o un archivo ocupando el nombre nuevo) o la anterior es un enlace o una unión, se avisa y se
+cierra sin crear nada: nunca se parte de cero en silencio. Las rutas elegidas por la persona (destino
+y modelo propio) no se reescriben. Lo ya exportado se queda donde está.
+
+**Instalador.** Instala en `Programs\VideoScriptio`, compara cada archivo copiado con el del paquete
+(SHA-256) y recién entonces quita la instalación anterior, buscada junto al destino, con la misma
+comprobación de forma que protege carpetas ajenas. La renombra antes de borrarla: si está en uso se
+queda entera, con sus accesos, y avisa. No sigue enlaces, solo borra accesos que apuntaban a ella y
+nunca toca datos.
+
+**Límites.** (1) Si la carpeta de un modelo propio elegido por la persona estaba *dentro* de la carpeta
+de datos anterior y no es uno de los descargados por el programa, su ruta deja de existir y hay que
+elegirla de nuevo. (2) Los archivos de registro anteriores quedan, con su nombre, dentro de la carpeta.
+(3) Correr desde el código una herramienta de medición antes de abrir el programa por primera vez
+crearía la carpeta nueva, y la anterior ya no se traería. (4) El instalador no quita una instalación
+anterior hecha en otra carpeta, y `-Quitar` solo quita VideoScriptio. (5) El programa abierto se
+simuló con un archivo abierto dentro de la carpeta; no se probó con el ejecutable anterior en marcha,
+ni con el perfil real de una persona, ni en Linux. (6) No se construyó el ejecutable con la receta
+renombrada.

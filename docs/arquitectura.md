@@ -16,7 +16,7 @@ flowchart TD
     A --> D["Dominio"]
 ```
 
-| Ruta relativa a src/thundercup/ | Responsabilidad | Límite |
+| Ruta relativa a src/videoscriptio/ | Responsabilidad | Límite |
 |---|---|---|
 | domain/ | Entidades, objetos de valor, políticas y errores. Instante, intervalo, segmento, captura, asociación y selección. | Python puro. Sin UI, E/S, herramientas ni referencias a capas exteriores. |
 | application/ | video/, transcription/, captures/, synchronization/, exports/, ports/ y dto/. Casos de uso y orquestación. | Solo dominio y biblioteca estándar. No importar motores ni ejecutar procesos. |

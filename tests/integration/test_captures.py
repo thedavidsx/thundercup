@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 pytestmark = pytest.mark.media
 

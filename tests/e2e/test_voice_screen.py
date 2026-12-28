@@ -5,12 +5,12 @@ from dataclasses import replace
 import pytest
 from PySide6.QtWidgets import QLabel, QWidget
 
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.options import CaptureMethod
-from thundercup.domain.segments import RawSegment
-from thundercup.domain.voice_prompt import MAX_NAMES_CHARS
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.domain.voice_prompt import MAX_NAMES_CHARS
 
 pytestmark = pytest.mark.media
 LINES = [
@@ -51,7 +51,7 @@ def clipboard(monkeypatch):
             return fake
 
     monkeypatch.setattr(
-        "thundercup.presentation.components.copy_for_ai.QGuiApplication", Application
+        "videoscriptio.presentation.components.copy_for_ai.QGuiApplication", Application
     )
     return fake
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from thundercup.domain.hallucination import ContinuityGuard, Heard, compression_ratio
-from thundercup.domain.voice_prompt import (
+from videoscriptio.domain.hallucination import ContinuityGuard, Heard, compression_ratio
+from videoscriptio.domain.voice_prompt import (
     ECHO_WORDS,
     EXAMPLES,
     MAX_NAMES_CHARS,
@@ -35,9 +35,9 @@ def test_the_example_is_well_punctuated():
 
 
 def test_example_and_names_both_fit_and_the_example_is_last():
-    prompt = fit_prompt(ES, "Marcela Soto, ACME, ThunderCup", tokens, limit=80)
+    prompt = fit_prompt(ES, "Marcela Soto, ACME, VideoScriptio", tokens, limit=80)
     assert prompt.endswith(ES)
-    assert prompt.startswith("Marcela Soto, ACME, ThunderCup")
+    assert prompt.startswith("Marcela Soto, ACME, VideoScriptio")
     assert tokens(prompt) <= 80
 
 

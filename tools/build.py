@@ -1,11 +1,11 @@
-"""Arma el paquete de Windows de ThunderCup y prueba que arranca. Solo corre en Windows.
+"""Arma el paquete de Windows de VideoScriptio y prueba que arranca. Solo corre en Windows.
 
-uv run python tools/build.py                         construye dist/ThunderCup y su ZIP
+uv run python tools/build.py                         construye dist/VideoScriptio y su ZIP
 uv run python tools/build.py --probar                prueba de humo sobre lo ya construido
 uv run python tools/build.py --probar --captura A.png   además guarda la ventana del ejecutable
 uv run python tools/build.py --probar --desde ANTERIOR.zip   prueba también la actualización
 
-La receta está en packaging/thundercup.spec. FFmpeg y ffprobe no se versionan: se copian a `bin/`
+La receta está en packaging/videoscriptio.spec. FFmpeg y ffprobe no se versionan: se copian a `bin/`
 desde los mismos que el programa encuentra en este equipo.
 
 La prueba de humo corre con un entorno sin Python ni FFmpeg en el PATH y con los datos de usuario
@@ -35,8 +35,9 @@ from pathlib import Path
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "dist"
 BUILD = ROOT / "build"
-APP = DIST / "ThunderCup"
-SPEC = ROOT / "packaging" / "thundercup.spec"
+NAME = "VideoScriptio"
+APP = DIST / NAME
+SPEC = ROOT / "packaging" / "videoscriptio.spec"
 INSTALLER = ROOT / "packaging" / "instalar.ps1"
 GUIDE = ROOT / "docs" / "guia_de_uso.md"
 INVENTORY = ROOT / "docs" / "inventario.md"
@@ -47,14 +48,14 @@ POWERSHELL = (
 
 # Lo que tiene que viajar dentro del paquete; cada patrón debe encontrar al menos un archivo.
 EXPECTED_FILES = (
-    "ThunderCup.exe",
-    "thundercup-voz.exe",
+    "VideoScriptio.exe",
+    "videoscriptio-voz.exe",
     "bin/ffmpeg.exe",
     "bin/ffprobe.exe",
     "instalar.ps1",
     "Guia_de_uso.txt",
     "Inventario.md",
-    "_internal/thundercup/presentation/resources/ThunderCup.ico",
+    "_internal/videoscriptio/presentation/resources/VideoScriptio.ico",
     "_internal/PySide6/plugins/platforms/qwindows.dll",
     "_internal/PySide6/plugins/imageformats/qico.dll",  # sin él Qt no lee el icono
     "_internal/PySide6/plugins/multimedia/*.dll",  # el reproductor
@@ -62,7 +63,7 @@ EXPECTED_FILES = (
     "_internal/reportlab/fonts/VeraBd.ttf",
     "_internal/faster_whisper/assets/*.onnx",  # la detección de voz
 )
-WINDOW_TITLE = "ThunderCup"
+WINDOW_TITLE = NAME
 MIN_WINDOW = (720, 480)  # el mínimo de la ventana principal; un aviso es más pequeño
 
 
@@ -72,7 +73,7 @@ def version() -> str:
 
 
 def zip_path() -> Path:
-    return DIST / f"ThunderCup-{version()}-win64.zip"
+    return DIST / f"{NAME}-{version()}-win64.zip"
 
 
 def copy_text(source: Path, target: Path) -> None:
@@ -113,8 +114,8 @@ def describe_binary(
 
 
 def copy_media_binaries(target: Path) -> None:
-    from thundercup.bootstrap.settings import load_settings
-    from thundercup.infrastructure.media.binaries import locate_binaries
+    from videoscriptio.bootstrap.settings import load_settings
+    from videoscriptio.infrastructure.media.binaries import locate_binaries
 
     settings = load_settings()
     found = locate_binaries(settings.configured_binaries, None, settings.search_path)
@@ -140,7 +141,7 @@ def describe_archive(archive: Path) -> str:
 def make_zip() -> Path:
     target = zip_path()
     target.unlink(missing_ok=True)
-    top = f"ThunderCup-{version()}"
+    top = f"{NAME}-{version()}"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for path in sorted(APP.rglob("*")):
             if path.is_file():
@@ -243,9 +244,9 @@ def smoke_environment(report: Report, environment: dict[str, str]) -> None:
 def smoke_files(report: Report, folder: Path) -> None:
     missing = [pattern for pattern in EXPECTED_FILES if not any(folder.glob(pattern))]
     report.check("el paquete trae todo lo esperado", not missing, ", ".join(missing))
-    manifest = (folder / "ThunderCup.exe").read_bytes()
+    manifest = (folder / f"{NAME}.exe").read_bytes()
     report.check(
-        "ThunderCup.exe no pide elevar (asInvoker)",
+        f"{NAME}.exe no pide elevar (asInvoker)",
         b'level="asInvoker"' in manifest and b"requireAdministrator" not in manifest,
     )
     elevated = bool(ctypes.windll.shell32.IsUserAnAdmin())
@@ -282,13 +283,13 @@ def smoke_voice(report: Report, folder: Path, environment: dict[str, str], work:
         json.dumps({"language": None, "threads": 2, "continuity": True, "opening": True}), "utf-8"
     )
     result = subprocess.run(
-        [str(folder / "thundercup-voz.exe"), str(wav), str(model), str(settings)],
+        [str(folder / "videoscriptio-voz.exe"), str(wav), str(model), str(settings)],
         env=environment, capture_output=True, text=True, timeout=900, check=False,
     )  # fmt: skip
     lines = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
     spoken = "".join(line["text"] for line in lines if line["kind"] == "word").strip()
     ok = result.returncode == 0 and spoken == PHRASE and bool(lines) and lines[-1]["kind"] == "done"
-    report.check("thundercup-voz.exe transcribe con el modelo sintético", ok, repr(spoken))
+    report.check("videoscriptio-voz.exe transcribe con el modelo sintético", ok, repr(spoken))
     if not ok:
         print(result.stderr[-2000:])
 
@@ -379,7 +380,7 @@ def smoke_window(
 ) -> None:
     ctypes.windll.shcore.SetProcessDpiAwareness(2)  # medidas en píxeles reales
     process = subprocess.Popen(
-        [str(folder / "ThunderCup.exe")], env=environment, cwd=work,
+        [str(folder / f"{NAME}.exe")], env=environment, cwd=work,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )  # fmt: skip
     try:
@@ -389,7 +390,7 @@ def smoke_window(
                 break
             time.sleep(0.5)
         opened = report.check(
-            "ThunderCup.exe abre su ventana principal",
+            f"{NAME}.exe abre su ventana principal",
             window is not None,
             f"{window[1]}x{window[2]}" if window else f"salió con código {process.poll()}",
         )
@@ -410,17 +411,17 @@ def smoke_window(
 def smoke_installer(
     report: Report, folder: Path, environment: dict[str, str], work: Path, capture: Path | None
 ) -> None:
-    destination, desktop, menu = work / "Programs" / "ThunderCup", work / "Desktop", work / "Menu"
-    kept = Path(environment["LOCALAPPDATA"]) / "ThunderCup" / "modelos" / "intacto.txt"
+    destination, desktop, menu = work / "Programs" / NAME, work / "Desktop", work / "Menu"
+    kept = Path(environment["LOCALAPPDATA"]) / NAME / "modelos" / "intacto.txt"
     kept.parent.mkdir(parents=True, exist_ok=True)
     kept.write_text("un modelo de la persona", "utf-8")
     result = run_installer(folder / "instalar.ps1", destination, desktop, menu)
     report.check("instalar.ps1 instala por usuario", result.returncode == 0, result.stderr.strip())
-    exe = destination / "ThunderCup.exe"
-    links = [desktop / "ThunderCup.lnk", menu / "ThunderCup.lnk"]
+    exe = destination / f"{NAME}.exe"
+    links = [desktop / f"{NAME}.lnk", menu / f"{NAME}.lnk"]
     report.check("lo instalado trae programa, voz y FFmpeg", all(
         (destination / name).is_file()
-        for name in ("ThunderCup.exe", "thundercup-voz.exe", "bin/ffmpeg.exe", "bin/ffprobe.exe")
+        for name in (f"{NAME}.exe", "videoscriptio-voz.exe", "bin/ffmpeg.exe", "bin/ffprobe.exe")
     ))  # fmt: skip
     report.check(
         "accesos al escritorio y al menú Inicio apuntan al programa",
@@ -454,8 +455,15 @@ def intact(folder: Path, before: dict[str, str]) -> bool:
 
 
 def previous_zip() -> Path | None:
-    """El ZIP de la versión anterior que haya en dist/, si hay uno."""
-    older = [path for path in sorted(DIST.glob("ThunderCup-*-win64.zip")) if path != zip_path()]
+    """El ZIP de la versión anterior que haya en dist/, con el nombre actual o el de antes."""
+    from videoscriptio.infrastructure.filesystem.migration import LEGACY_NAME
+
+    older = [
+        path
+        for name in (LEGACY_NAME, NAME)  # si hay de los dos, gana el del nombre actual
+        for path in sorted(DIST.glob(f"{name}-*-win64.zip"))
+        if path != zip_path()
+    ]
     return older[-1] if older else None
 
 
@@ -474,15 +482,25 @@ def extract_package(archive: Path, target: Path) -> Path:
 def smoke_upgrade(
     report: Report, folder: Path, environment: dict[str, str], work: Path, previous: Path | None
 ) -> None:
-    """Instala la versión anterior, deja datos de la persona, instala esta encima y compara."""
+    """Instala la versión anterior, deja datos de la persona, instala esta encima y compara.
+
+    La anterior puede llevar todavía el nombre anterior: entonces debe quedar un solo programa,
+    un solo juego de accesos y los datos en la carpeta nueva, idénticos.
+    """
+    from videoscriptio.infrastructure.filesystem.migration import LEGACY_NAME
+
     if previous is None:
         print("  (no hay un ZIP anterior en dist/: la actualización NO se probó)")
         return
     print(f"  (versión anterior: {previous.name})")
     old = extract_package(previous, work / "anterior")
-    destination = work / "Act" / "ThunderCup"
+    old_name = NAME if (old / f"{NAME}.exe").is_file() else LEGACY_NAME
+    # Datos aparte: los pasos anteriores ya crearon la carpeta nueva y no habría qué traer.
+    environment = clean_environment(work / "actualizacion")
+    old_destination, destination = work / "Act" / old_name, work / "Act" / NAME
     desktop, menu = work / "Act-Escritorio", work / "Act-Menu"
-    data = Path(environment["LOCALAPPDATA"]) / "ThunderCup"
+    data = Path(environment["LOCALAPPDATA"]) / old_name
+    current = Path(environment["LOCALAPPDATA"]) / NAME
     documents = work / "MisDocumentos"
     documents.mkdir(exist_ok=True)
     # Lo que la 0.1.0 deja en el equipo: preferencias y el modelo liviano en su carpeta propia.
@@ -494,9 +512,9 @@ def smoke_upgrade(
         json.dumps({"output_dir": str(documents), "speech_model_folder": ""}), "utf-8"
     )
     kept = file_digests(data)
-    first = run_installer(old / "instalar.ps1", destination, desktop, menu)
+    first = run_installer(old / "instalar.ps1", old_destination, desktop, menu)
     report.check("la versión anterior se instala", first.returncode == 0, first.stderr.strip())
-    old_files = file_digests(destination)
+    old_files = file_digests(old_destination)
     second = run_installer(folder / "instalar.ps1", destination, desktop, menu)
     report.check("instalar encima de la anterior", second.returncode == 0, second.stderr.strip())
     installed = file_digests(destination)
@@ -507,20 +525,26 @@ def smoke_upgrade(
     )
     report.check(
         "el programa instalado cambió respecto de la anterior",
-        installed.get("ThunderCup.exe") != old_files.get("ThunderCup.exe"),
+        installed.get(f"{NAME}.exe") != old_files.get(f"{old_name}.exe"),
     )
+    if old_destination != destination:
+        report.check("queda un solo programa instalado", not old_destination.exists())
     report.check("preferencias y modelos de la persona quedan idénticos", intact(data, kept))
-    links = [desktop / "ThunderCup.lnk", menu / "ThunderCup.lnk"]
+    links = [desktop / f"{NAME}.lnk", menu / f"{NAME}.lnk"]
     report.check(
-        "los accesos siguen apuntando al programa",
-        all(link.is_file() and shortcut_target(link) == str(destination / "ThunderCup.exe")
-            for link in links),
-    )  # fmt: skip
+        "queda un solo juego de accesos y apunta al programa nuevo",
+        [*desktop.glob("*.lnk"), *menu.glob("*.lnk")] == links
+        and all(shortcut_target(link) == str(destination / f"{NAME}.exe") for link in links),
+    )
     smoke_window(report, destination, environment, work, None)
-    report.check("abrir la versión nueva no altera preferencias ni modelos", intact(data, kept))
+    report.check(
+        "al abrir, la versión nueva conserva preferencias y modelos", intact(current, kept)
+    )
+    if data != current:
+        report.check("la carpeta de datos anterior se renombró", not data.exists())
     removal = run_installer(folder / "instalar.ps1", destination, desktop, menu, remove=True)
     report.check("la versión actualizada se quita", removal.returncode == 0, removal.stderr.strip())
-    report.check("quitarla no toca preferencias ni modelos", intact(data, kept))
+    report.check("quitarla no toca preferencias ni modelos", intact(current, kept))
 
 
 def smoke_zip(report: Report) -> None:
@@ -530,9 +554,9 @@ def smoke_zip(report: Report) -> None:
         return
     with zipfile.ZipFile(archive) as zipped:
         names = set(zipped.namelist())
-        top = f"ThunderCup-{version()}/"
+        top = f"{NAME}-{version()}/"
         report.check("el ZIP no está dañado", zipped.testzip() is None)
-        needed = ("ThunderCup.exe", "thundercup-voz.exe", "instalar.ps1", "bin/ffmpeg.exe")
+        needed = (f"{NAME}.exe", "videoscriptio-voz.exe", "instalar.ps1", "bin/ffmpeg.exe")
         report.check("el ZIP trae programa, voz, instalador y FFmpeg",
                      all(top + name in names for name in needed))  # fmt: skip
         report.check("el ZIP no trae rutas absolutas ni ascensos",
@@ -547,7 +571,7 @@ def smoke(capture: Path | None, previous: Path | None) -> int:
     if not APP.is_dir():
         print("No hay nada construido: corre primero `python tools/build.py`.")
         return 1
-    with tempfile.TemporaryDirectory(prefix="thundercup-humo-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="videoscriptio-humo-") as temporary:
         work = Path(temporary)
         environment = clean_environment(work / "usuario")
         for title, step in (

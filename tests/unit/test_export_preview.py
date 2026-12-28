@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import pytest
 
-from thundercup.application.exports.document import ExportFormat as F
-from thundercup.application.exports.preview import NoticeKind, summarize
-from thundercup.domain.captures import Capture, CaptureOrigin
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.segments import Segment
+from videoscriptio.application.exports.document import ExportFormat as F
+from videoscriptio.application.exports.preview import NoticeKind, summarize
+from videoscriptio.domain.captures import Capture, CaptureOrigin
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.segments import Segment
 
 SEGMENTS = (Segment("s1", 1_000, 5_000, "Hola"), Segment("s2", 8_000, 12_000, "Adiós"))
 CAPTURES = tuple(
@@ -51,7 +51,7 @@ def test_text_corrected_to_empty_does_not_count_as_text():
 
 def test_with_nothing_included_there_is_nothing_to_export():
     excluded = tuple(replace(capture, included=False) for capture in CAPTURES)
-    with pytest.raises(ThunderCupError) as error:
+    with pytest.raises(VideoScriptioError) as error:
         summarize("Clase", (), excluded)
     assert error.value.code is ErrorCode.EXPORT_EMPTY
 

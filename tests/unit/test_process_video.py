@@ -3,19 +3,19 @@ from dataclasses import replace
 
 import pytest
 
-from thundercup.application.captures.extract_captures import CaptureLimits, ExtractCaptures
-from thundercup.application.captures.store_capture import StoreCapture
-from thundercup.application.ports.images import ReducedImage
-from thundercup.application.ports.media import Frame
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.domain.captures import CaptureOrigin, interval_instants, merge_instants
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.job import Incident, Task
-from thundercup.domain.media import Media
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.domain.segments import RawSegment
-from thundercup.infrastructure.logging.events import LoggingJournal
+from videoscriptio.application.captures.extract_captures import CaptureLimits, ExtractCaptures
+from videoscriptio.application.captures.store_capture import StoreCapture
+from videoscriptio.application.ports.images import ReducedImage
+from videoscriptio.application.ports.media import Frame
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.domain.captures import CaptureOrigin, interval_instants, merge_instants
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.job import Incident, Task
+from videoscriptio.domain.media import Media
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.infrastructure.logging.events import LoggingJournal
 
 MEDIA = Media("a", "v.mp4", "/x/v.mp4", 30_000, 320, 240, 0, True)
 OPTIONS = ExtractionOptions(
@@ -33,7 +33,7 @@ class Reader:
             self.source.request()
         cancellation.check()
         if at_ms == self.fail_at:
-            raise ThunderCupError(ErrorCode.ENGINE_FAILED)
+            raise VideoScriptioError(ErrorCode.ENGINE_FAILED)
         time = at_ms - at_ms % self.frame_ms
         return Frame(time, 1, 1, str(time).encode())
 
@@ -49,7 +49,7 @@ class Folder:
 
     def ensure_space(self, needed):
         if needed > self.free:
-            raise ThunderCupError(ErrorCode.NO_SPACE)
+            raise VideoScriptioError(ErrorCode.NO_SPACE)
 
 
 class Images:
@@ -164,7 +164,7 @@ class Voice:
         for segment in self.segments:
             collect(segment)
         if self.error:
-            raise ThunderCupError(self.error)
+            raise VideoScriptioError(self.error)
         return self.language
 
 
@@ -257,7 +257,7 @@ def test_an_unexpected_error_is_recorded_and_not_swallowed():
 
 
 def test_the_log_of_a_job_carries_no_file_name_or_text(caplog):
-    caplog.set_level("INFO", "thundercup")
+    caplog.set_level("INFO", "videoscriptio")
     media = Media(
         "a", "clave-secreta.mp4", "/home/ana/clave-secreta.mp4", 30_000, 320, 240, 0, True
     )

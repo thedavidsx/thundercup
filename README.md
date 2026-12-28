@@ -1,6 +1,6 @@
-<p align="center"><img src="src/thundercup/presentation/resources/logo.svg" width="110" alt=""></p>
+<p align="center"><img src="src/videoscriptio/presentation/resources/logo.svg" width="110" alt=""></p>
 
-<h1 align="center">ThunderCup</h1>
+<h1 align="center">VideoScriptio</h1>
 
 <p align="center">Convierte un video de tu computador en texto, imágenes y documentos.<br>
 Todo se procesa en tu equipo: sin cuenta y sin subir nada.</p>
@@ -10,7 +10,7 @@ Todo se procesa en tu equipo: sin cuenta y sin subir nada.</p>
 ## Para qué sirve
 
 Tienes la grabación de una reunión, una clase o un tutorial y necesitas lo que se dijo y lo que se
-mostró. ThunderCup te entrega:
+mostró. VideoScriptio te entrega:
 
 - **La transcripción**, en frases completas y con el minuto de cada una.
 - **Capturas** de los momentos en que cambia la pantalla, cada cierto tiempo o donde tú elijas.
@@ -50,13 +50,13 @@ winget install Gyan.FFmpeg
 Cierra y vuelve a abrir PowerShell. Luego, en la carpeta donde quieras guardarlo:
 
 ```powershell
-git clone https://github.com/thedavidsx/thundercup.git
-cd thundercup
+git clone https://github.com/thedavidsx/videoscriptio.git
+cd videoscriptio
 uv sync
-uv run thundercup
+uv run videoscriptio
 ```
 
-La primera vez que transcribas, ThunderCup te ofrece bajar un modelo de voz. Es lo único que usa
+La primera vez que transcribas, VideoScriptio te ofrece bajar un modelo de voz. Es lo único que usa
 internet, y solo si aceptas:
 
 | Modelo | Descarga | Memoria medida | Tiempo por minuto de audio |
@@ -95,11 +95,11 @@ uv run pre-commit install               # comprobaciones rápidas en cada commit
 Revisa estilo, tipos, arquitectura, seguridad y pruebas. Las pruebas fabrican sus propios videos: no
 hay material de personas en el repositorio.
 
-ThunderCup busca FFmpeg en `THUNDERCUP_FFMPEG_DIR` (carpeta absoluta), en la carpeta `bin` junto al
-ejecutable y en el `PATH`, en ese orden.
+VideoScriptio busca FFmpeg en `VIDEOSCRIPTIO_FFMPEG_DIR` (carpeta absoluta), en la carpeta `bin`
+junto al ejecutable y en el `PATH`, en ese orden.
 
 ```
-src/thundercup/
+src/videoscriptio/
   domain/          reglas puras: tiempo, frases, puntuación, capturas
   application/     casos de uso y puertos
   infrastructure/  FFmpeg, voz, imágenes, exportadores, archivos y seguridad

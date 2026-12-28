@@ -28,7 +28,7 @@ def main() -> int:
         "tipos (Linux)": python("mypy", "--platform", "linux", "src"),
         "arquitectura": [sys.executable, "-c", lint],
         "bandit": python("bandit", "-q", "-c", "pyproject.toml", "-r", "src"),
-        "pruebas": python("pytest", "-q", "--cov=thundercup", "--cov-report=term-missing"),
+        "pruebas": python("pytest", "-q", "--cov=videoscriptio", "--cov-report=term-missing"),
     }
     if "--rapido" not in sys.argv:
         steps["pip-audit"] = [sys.executable, str(ROOT / "tools" / "audit.py")]

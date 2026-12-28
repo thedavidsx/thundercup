@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from thundercup.infrastructure.filesystem.preferences import JsonPreferences, RememberedTheme
-from thundercup.presentation.themes.catalog import CONTRAST, DARK, LIGHT, MIDNIGHT, SYSTEM
-from thundercup.presentation.viewmodels.theme import ThemeViewModel
+from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences, RememberedTheme
+from videoscriptio.presentation.themes.catalog import CONTRAST, DARK, LIGHT, MIDNIGHT, SYSTEM
+from videoscriptio.presentation.viewmodels.theme import ThemeViewModel
 
 
 class Memory:

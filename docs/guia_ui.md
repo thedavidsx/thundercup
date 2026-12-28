@@ -1,6 +1,6 @@
-# ThunderCup · Guía de interfaz de escritorio
+# VideoScriptio · Guía de interfaz de escritorio
 
-Qué debe mostrar cada etapa y con qué medidas. Los valores de color de abajo son los del tema Claro; los demás temas están en `src/thundercup/presentation/themes/catalog.py`.
+Qué debe mostrar cada etapa y con qué medidas. Los valores de color de abajo son los del tema Claro; los demás temas están en `src/videoscriptio/presentation/themes/catalog.py`.
 
 ## Composición y comportamiento
 
