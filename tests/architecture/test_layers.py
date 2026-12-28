@@ -24,7 +24,7 @@ PROCESS_MODULES = {"infrastructure/media/process.py"}
 def minimal_environment(cwd: Path) -> dict[str, str]:
     """Entorno mínimo y aislado. En Windows Python no arranca sin SYSTEMROOT."""
     kept = {key: os.environ[key] for key in ("SYSTEMROOT", "SYSTEMDRIVE") if key in os.environ}
-    return {**kept, "PYTHONPATH": str(cwd / "src"), "PATH": ""}
+    return {**kept, "PYTHONPATH": str(cwd / "src"), "PATH": "", "PYTHONUTF8": "1"}
 
 
 def lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -34,7 +34,7 @@ def lint_imports(cwd: Path) -> subprocess.CompletedProcess[str]:
         cwd=cwd,
         env=minimal_environment(cwd),
         capture_output=True,
-        text=True,
+        encoding="utf8",
         timeout=120,
     )
 
