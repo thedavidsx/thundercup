@@ -47,8 +47,10 @@ class AtomicFileWriter:
         for number in range(1, _MAX_SUFFIX):
             name = target.name if number == 1 else f"{target.stem} ({number}){target.suffix}"
             candidate = target.with_name(name)
+            # En Windows «x» sigue un enlace que apunta a la nada y crea su destino.
+            if os.path.lexists(candidate):
+                continue
             try:
-                # «x» falla también si el nombre es un enlace, aunque apunte a la nada.
                 candidate.open("xb").close()
             except FileExistsError:
                 continue
