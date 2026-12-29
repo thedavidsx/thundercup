@@ -8,6 +8,7 @@ uv run python tools/screenshots.py --readme docs/imagenes       (las imágenes d
 uv run python tools/screenshots.py --compacta CARPETA_DE_SALIDA (etapas y diálogos a 911 × 512)
 uv run python tools/screenshots.py --confirmaciones CARPETA     (avisos antes de perder un trabajo)
 uv run python tools/screenshots.py --onedrive CARPETA           (Destino dentro y fuera de OneDrive)
+uv run python tools/screenshots.py --reintento CARPETA          (Reintentar sin perder lo hecho)
 """
 
 from __future__ import annotations
@@ -40,6 +41,7 @@ from videoscriptio.infrastructure.media.binaries import locate_binaries
 from videoscriptio.infrastructure.media.process import ProcessRunner
 from videoscriptio.presentation.viewmodels.export import ExportState
 from videoscriptio.presentation.viewmodels.messages import message
+from videoscriptio.presentation.viewmodels.processing import State
 from videoscriptio.presentation.views.main_window import MainWindow
 
 
@@ -340,6 +342,79 @@ def onedrive_screens(window: MainWindow, output: Path, neutral: Path) -> None:
         shoot(window, output / f"exportar-{name}-de-onedrive.png")
 
 
+class Interrupted:
+    """Una tarea que se corta la primera vez, después de entregar `keep` resultados."""
+
+    def __init__(self, inner, keep: int, code: ErrorCode) -> None:  # noqa: ANN001
+        self.inner, self.keep, self.code = inner, keep, code
+        self.pending = True
+
+    def execute(self, media, options, workspace, sink, cancellation, collect):  # noqa: ANN001, ANN201
+        cut, self.pending = self.pending, False
+        taken = 0
+
+        def limited(item: object) -> None:
+            nonlocal taken
+            if cut and taken == self.keep:
+                raise VideoScriptioError(self.code)
+            taken += 1
+            collect(item)
+
+        return self.inner.execute(media, options, workspace, sink, cancellation, limited)
+
+
+def retry_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """«Reintentar» conserva lo hecho: Revisar antes y después, y el cuadro que pregunta."""
+    window.resize(1440, 960)
+    window.configure.output_dir = neutral
+    process = window.processing._process
+    extraction, voice = process._extract_captures, process._transcribe
+
+    def process_partially() -> None:
+        window.show_stage(1)
+        window.configure.update(
+            method=CaptureMethod.INTERVAL, interval_ms=20_000, skip_similar=False
+        )
+        window.configure_page.start.click()
+        wait(lambda: window.processing.state is State.PARTIAL, 60_000)
+        settle(500)
+
+    def correct() -> None:
+        window.show_stage(2)
+        window.review.edit("s000001", f"{DEMO_LINES[0]} (corregido a mano)")
+
+    def shoot_from_the_top(name: str) -> None:
+        settle(800)
+        # La lista sigue al video; se sube para que la frase corregida salga en la imagen.
+        window.review_page.transcript.scrollToTop()
+        shoot(window, output / name)
+
+    # Fallan las capturas: el texto no se repite y no hay nada que preguntar.
+    process._extract_captures = Interrupted(extraction, 4, ErrorCode.ENGINE_FAILED)
+    process_partially()
+    shoot(window, output / "reintento-1-proceso-incompleto.png")
+    correct()
+    window.review.include(window.review.review.captures[1].id, False)
+    window.player.seek(33_000)
+    wait(lambda: window.review.position_ms == 33_000)
+    window.review_page.capture.click()
+    wait(lambda: not window.review.capturing)
+    shoot_from_the_top("reintento-2-revisar-antes.png")
+    window.show_stage(1)
+    window.processing_page.retry.click()
+    wait(lambda: window.processing.state is State.DONE, 60_000)
+    shoot_from_the_top("reintento-3-revisar-despues.png")
+    # Falla la transcripción y hay una corrección: pregunta antes de repetirla.
+    process._extract_captures = extraction
+    process._transcribe = Interrupted(voice, 8, ErrorCode.TRANSCRIPTION_FAILED)
+    process_partially()
+    correct()
+    window.show_stage(1)
+    del window.ask  # vuelve el cuadro real
+    shoot_question(window.processing_page.retry.click, output / "reintento-4-pregunta.png")
+    window.ask = lambda *_: True
+
+
 def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     """Las cuatro imágenes que enlaza el README, a 1440 × 960."""
     window.resize(1440, 960)
@@ -432,6 +507,7 @@ def main() -> None:
         "--compacta": compact_screens,
         "--confirmaciones": confirmation_screens,
         "--onedrive": onedrive_screens,
+        "--reintento": retry_screens,
     }.get(sys.argv[1])
     QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
     if sys.argv[1] == "--demo" or batch:

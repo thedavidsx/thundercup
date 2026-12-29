@@ -112,7 +112,7 @@ class ProcessVideo:
                 captures = list(result.captures)
 
         segments, language = result.segments, result.language
-        if options.transcribe and Task.TRANSCRIPTION not in done:
+        if transcribes(options, result):
             raw: list[RawSegment] = []
 
             def transcribe() -> None:
@@ -129,6 +129,11 @@ class ProcessVideo:
         return JobResult(
             tuple(captures), segments, language, frozenset(done), tuple(incidents), cancelled
         )
+
+
+def transcribes(options: ExtractionOptions, previous: JobResult) -> bool:
+    """Si, partiendo de `previous`, se va a transcribir: se pidió y todavía no terminó."""
+    return options.transcribe and Task.TRANSCRIPTION not in previous.completed
 
 
 def _reach(segments: tuple[Segment, ...]) -> int:

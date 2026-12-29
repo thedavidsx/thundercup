@@ -21,6 +21,7 @@ class ProcessingPage(Page):
 
     back_requested = Signal()
     review_requested = Signal()
+    retry_requested = Signal()
 
     def __init__(self, session: SessionViewModel, processing: ProcessingViewModel) -> None:
         super().__init__(tokens.NARROW_WIDTH, 64)
@@ -38,7 +39,7 @@ class ProcessingPage(Page):
         self.cancel = button("Cancelar")
         self.cancel.clicked.connect(processing.cancel)
         self.retry = button("Reintentar", "primary")
-        self.retry.clicked.connect(processing.retry)
+        self.retry.clicked.connect(self.retry_requested)
         self.back = button("Volver a configurar")
         self.back.clicked.connect(self.back_requested)
         self.review = button("Revisar lo obtenido")

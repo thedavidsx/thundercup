@@ -187,7 +187,8 @@ def test_late_events_do_not_touch_a_new_job(window, qtbot):
     page = process(window, qtbot)
     seek(window, qtbot, 7777)
     page.capture.click()
-    window.review.load()  # equivale a terminar otro trabajo antes de que llegue la captura
+    window.processing.discarded.emit()  # antes de que llegue la captura se descarta el trabajo
+    window.review.load()  # y termina otro
     qtbot.waitUntil(lambda: not window.review.capturing, timeout=10_000)
     assert len(window.review.review.captures) == 6
 

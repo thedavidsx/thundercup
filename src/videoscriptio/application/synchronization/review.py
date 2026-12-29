@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from videoscriptio.domain.association import segment_at
-from videoscriptio.domain.captures import Capture
+from videoscriptio.domain.captures import Capture, CaptureOrigin
 from videoscriptio.domain.job import JobResult
 from videoscriptio.domain.segments import Segment, clean_text
 
@@ -21,9 +21,31 @@ def _plain(text: str) -> str:
 
 class Review:
     def __init__(self, result: JobResult) -> None:
-        self._segments = list(result.segments)
-        self._captures = [self._linked(capture) for capture in result.captures]
-        self._captures.sort(key=lambda capture: capture.time_ms)
+        self._recognized: tuple[Segment, ...] = ()
+        self._segments: list[Segment] = []
+        self._captures: list[Capture] = []
+        self.reload(result)
+
+    def reload(self, result: JobResult) -> None:
+        """Pone al día la revisión con otro resultado del mismo trabajo, sin botar lo hecho.
+
+        Las correcciones se quedan mientras el texto reconocido sea el mismo. Las capturas
+        agregadas a mano se quedan siempre, y una que vuelve a salir conserva su marca.
+        """
+        if result.segments != self._recognized:
+            self._recognized = result.segments
+            self._segments = list(result.segments)
+        captures = {capture.id: capture for capture in result.captures}
+        for old in self._captures:
+            if old.origin is CaptureOrigin.MANUAL:
+                captures[old.id] = old  # mismo identificador, mismo fotograma: no se repite
+            elif old.id in captures:
+                captures[old.id] = replace(captures[old.id], included=old.included)
+        self._captures = sorted(map(self._linked, captures.values()), key=lambda c: c.time_ms)
+
+    @property
+    def corrected(self) -> bool:
+        return any(segment.edited_text is not None for segment in self._segments)
 
     @property
     def segments(self) -> tuple[Segment, ...]:

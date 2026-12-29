@@ -632,9 +632,7 @@ si la falla no pasó por él, donde se produjo), y sale de la excepción misma, 
 pasar un mensaje. Lo anotan `ProcessVideo`, `BackgroundTasks` y `sys.excepthook`, que además no
 imprime el error porque su texto puede traer rutas.
 
-Límites: (1) «Reintentar» un trabajo parcial vuelve a leer el resultado original: las correcciones,
-la selección y las capturas manuales hechas sobre el parcial se pierden sin aviso (ya pasaba antes).
-(2) `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
+Límite: `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
 ejecutable empaquetado no se probó.
 
 ## D25 · PDF de videos largos con memoria acotada
@@ -714,13 +712,28 @@ aunque el paquete ya no esté afectado. La de Pillow vale hasta el 15-ene-2027: 
 hay versión corregida, la CI queda en rojo hasta que alguien decida de nuevo. `auditoria.yml` la
 corre los lunes. Las pruebas no dependen de la fecha del día.
 
-Límites: (1) Las marcas llegan al portapapeles de Windows, pero Win+V y la sincronización entre
-equipos no se probaron: el historial estaba apagado en el equipo de desarrollo. Los gestores de
-terceros pueden ignorarlas. (2) El aviso puede no ver una segunda cuenta de trabajo, bibliotecas de
-SharePoint, enlaces ni unidades que lleven a OneDrive. (3) El encabezado no impide que otra IA
-obedezca lo dicho. (4) El flujo semanal no se ha ejecutado en GitHub; GitHub solo corre lo
+Límites: (1) El 28-dic-2026 `tests/manual/clipboard_windows.py` pasó completa en Windows 11 con el
+historial encendido (2 de 2): Win+V no lista la copia. La sincronización entre dos equipos sigue sin
+probarse. Los gestores de terceros pueden ignorar las marcas. (2) El aviso puede no ver una segunda
+cuenta de trabajo, bibliotecas de SharePoint, enlaces ni unidades que lleven a OneDrive. (3) El
+encabezado no impide que otra IA obedezca lo dicho. (4) El flujo semanal no se ha ejecutado en GitHub; GitHub solo corre lo
 programado desde la rama principal y lo apaga tras 60 días sin actividad.
 
 **Paquete 0.2.1.** Se construyó y pasó la prueba de humo, incluida la actualización desde el
 paquete 0.2.0, que llevaba el nombre anterior (cierra el límite 6 de D23). La prueba no procesa ni
 exporta un video con el ejecutable.
+
+## D28 · Reintentar conserva lo hecho en Revisar
+
+**Qué se hace.** La revisión dura lo mismo que el trabajo: tras un reintento se pone al día
+(`Review.reload`) en vez de armarse de nuevo, y se descarta solo con el trabajo (otro video o
+procesar de nuevo). Las correcciones se quedan mientras el texto reconocido sea idéntico: la tarea no
+se repitió, el reintento llegó menos lejos o volvió a oír lo mismo. Las capturas a mano se quedan
+siempre, una por fotograma, y una que vuelve a salir conserva su marca. Si se va a transcribir de
+nuevo y hay correcciones, se pregunta antes.
+
+**Límites.** (1) No se fusionan correcciones con un texto nuevo: basta un segmento distinto para
+reemplazarlo entero, también si el reintento falla pero llega igual o más lejos. (2) La pregunta sale
+antes de saber qué oirá el motor: si el texto vuelve idéntico, las correcciones se quedan igual.
+(3) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (4) Se
+probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo.

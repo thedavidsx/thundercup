@@ -51,6 +51,7 @@ class ReviewViewModel(QObject):
         self.capturing = False
         self.error = ""
         session.replaced.connect(self._new_video)
+        processing.discarded.connect(self._forget_job)
 
     # --- datos para la vista
 
@@ -95,7 +96,8 @@ class ReviewViewModel(QObject):
     # --- acciones
 
     def load(self) -> None:
-        self.review = Review(self._processing.result)
+        """Muestra el resultado actual. Tras un reintento se conserva lo que hizo la persona."""
+        self.review.reload(self._processing.result)
         self.query, self.error = "", ""
         self.segments_changed.emit()
         self.captures_changed.emit()
@@ -161,12 +163,14 @@ class ReviewViewModel(QObject):
 
     # --- internos
 
+    def _forget_job(self) -> None:
+        self.review = Review(JobResult())
+
     def _new_video(self) -> None:
         self._waveform_cancel.request()
         if self._waveform_task:
             self._waveform_task.abandon()
         self.waveform, self.position_ms = (), 0
-        self.review = Review(JobResult())
         self.capturing = False
         self.waveform_changed.emit()
         media = self._session.media

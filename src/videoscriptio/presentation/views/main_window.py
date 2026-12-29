@@ -78,6 +78,7 @@ class MainWindow(QMainWindow):
         self.configure_page.start_requested.connect(self._start)
         self.processing_page.back_requested.connect(self._back_to_options)
         self.processing_page.review_requested.connect(lambda: self.show_stage(REVIEW))
+        self.processing_page.retry_requested.connect(self._retry)
         self.review_page.configure_requested.connect(self._configure_again)
         self.review_page.export_requested.connect(lambda: self.show_stage(EXPORT))
         self.export_page.review_requested.connect(lambda: self.show_stage(REVIEW))
@@ -158,6 +159,20 @@ class MainWindow(QMainWindow):
         self.processing.start(self.configure.options)
         self.configure_stage.setCurrentWidget(self.processing_page)
         self.show_stage(CONFIGURE)
+
+    def _retry(self) -> None:
+        # Transcribir de nuevo es lo único del reintento que bota algo hecho por la persona.
+        if (
+            self.processing.retry_transcribes
+            and self.review.review.corrected
+            and not self.ask(
+                "¿Reintentar la transcripción?",
+                "El texto se transcribe de nuevo y se perderán tus correcciones.",
+                "Reintentar",
+            )
+        ):
+            return
+        self.processing.retry()
 
     def _back_to_options(self) -> None:
         self.configure_stage.setCurrentWidget(self.configure_page)

@@ -74,6 +74,68 @@ def test_corrections_keep_the_original_and_the_times(review):
     assert review.segments[1].edited_text is None
 
 
+def reviewed(review):
+    """Lo que hace una persona: corrige, desmarca y agrega una captura en una pausa."""
+    review.edit("b", "corregido")
+    review.include("c3000", False)
+    review.add(capture(5500, CaptureOrigin.MANUAL))
+    return review
+
+
+def marks(review):
+    return [(c.time_ms, c.included, c.origin) for c in review.captures]
+
+
+def test_reloading_the_same_result_keeps_everything_the_person_did(review):
+    original = JobResult((capture(3000), capture(4000), capture(6500)), SEGMENTS)
+    before = (reviewed(review).segments, review.captures)
+    review.reload(original)
+    review.reload(original)
+    assert (review.segments, review.captures) == before
+    assert review.corrected
+
+
+def test_repeated_captures_keep_their_mark_and_the_manual_ones_stay(review):
+    reviewed(review).reload(
+        JobResult((capture(2000), capture(3000), capture(8000)), SEGMENTS),
+    )
+    interval, manual = CaptureOrigin.INTERVAL, CaptureOrigin.MANUAL
+    assert marks(review) == [
+        (2000, True, interval),
+        (3000, False, interval),  # volvió a salir: conserva la marca
+        (5500, True, manual),  # no la trae el resultado: se queda igual
+        (8000, True, interval),
+    ]
+    assert review.segments[1].text == "corregido"
+
+
+def test_a_manual_capture_that_comes_out_again_is_not_duplicated(review):
+    reviewed(review).include("c5500", False)
+    review.reload(JobResult((capture(3000), capture(5500)), SEGMENTS))
+    assert marks(review) == [
+        (3000, False, CaptureOrigin.INTERVAL),
+        (5500, False, CaptureOrigin.MANUAL),
+    ]
+    review.reload(JobResult((capture(3000),), SEGMENTS))  # y sigue siendo de la persona
+    assert [c.time_ms for c in review.captures] == [3000, 5500]
+
+
+def test_a_new_transcription_replaces_the_text_and_relinks_the_captures(review):
+    again = (Segment("s1", 5000, 6000, "otro texto"),)
+    reviewed(review).reload(JobResult((capture(3000),), again))
+    assert review.segments == again
+    assert not review.corrected
+    assert [(c.time_ms, c.segment_id) for c in review.captures] == [(3000, None), (5500, "s1")]
+
+
+def test_a_correction_back_to_the_original_is_not_a_correction(review):
+    assert not review.corrected
+    review.edit("b", "")
+    assert review.corrected
+    review.edit("b", "segundo")
+    assert not review.corrected
+
+
 def test_search_ignores_case_and_accents_and_sees_corrections(review):
     assert [s.id for s in review.search("ARBOL")] == ["a"]
     review.edit("c", "canción")

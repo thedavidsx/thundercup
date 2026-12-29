@@ -45,10 +45,10 @@ descomprimida. Funciona igual.
 3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
 4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
 
-**Qué cambió en la 0.2.1:** pregunta antes de perder un trabajo sin exportar; exporta videos largos
-a PDF usando mucha menos memoria; al mejorar la puntuación ya no cambia palabras; **Copiar para una
-IA** pide quedar fuera del historial del portapapeles y agrega un encabezado; y avisa si la carpeta
-de destino está dentro de OneDrive.
+**Qué cambió en la 0.2.1:** pregunta antes de perder un trabajo sin exportar; **Reintentar** conserva
+lo que hiciste en Revisar; exporta videos largos a PDF usando mucha menos memoria; al mejorar la
+puntuación ya no cambia palabras; **Copiar para una IA** pide quedar fuera del historial del
+portapapeles y agrega un encabezado; y avisa si la carpeta de destino está dentro de OneDrive.
 
 **Qué cambió en la 0.2.0:** modelo de voz **Precisa** (recomendado) además de la liviana; la
 transcripción sale en frases completas y con puntuación, también en videos largos; el campo
@@ -119,8 +119,11 @@ midió el suyo, lo muestra junto a cada modelo. Para un video largo, deja el com
 sin otro trabajo pesado; puedes cancelar cuando quieras.
 
 Verás el avance. Puedes pulsar **Cancelar** cuando quieras; lo que ya se alcanzó a obtener se
-conserva. Si algo falla, **Reintentar** repite solo lo que no terminó. Al terminar, VideoScriptio te
-lleva a revisar lo obtenido.
+conserva. Si algo falla, **Reintentar** repite solo lo que no terminó y conserva lo que hiciste en
+Revisar: tus correcciones, qué capturas dejaste marcadas y las que agregaste a mano. Si hay que
+transcribir de nuevo y habías corregido texto, pregunta antes, porque el texto nuevo reemplaza tus
+correcciones. Si ese reintento falla o lo cancelas antes de avanzar tanto como el anterior, se queda
+el texto que tenías, con tus correcciones. Al terminar, VideoScriptio te lleva a revisar lo obtenido.
 
 ### 4. Revisar
 
@@ -248,8 +251,8 @@ no funciona con direcciones web.
   que apunte a OneDrive. No avisa de Dropbox, Google Drive, iCloud ni carpetas de red.
 - La marca de la copia es un pedido a Windows: un gestor de portapapeles de otro fabricante puede
   ignorarla. No borra copias anteriores, y el texto sigue en el portapapeles hasta que copies otra
-  cosa. Se comprobó que la marca llega a Windows; no se ha comprobado a mano en Win+V ni entre dos
-  equipos.
+  cosa. Se comprobó en Windows 11, con el historial encendido, que Win+V no lista la copia; la
+  sincronización entre dos equipos no se ha probado.
 - Solo el botón **Copiar para una IA** marca la copia. Seleccionar texto en el programa y usar
   Ctrl+C es una copia corriente.
 - El encabezado para una IA no impide que otra IA obedezca algo que se diga en el video.
@@ -266,8 +269,8 @@ no funciona con direcciones web.
 **No perder trabajo**
 
 - No guarda proyectos: lo que no exportes se pierde al cerrar, también si el programa se cae.
-- Si una parte falló y pulsas **Reintentar** al procesar, se pierden sin aviso las correcciones, la
-  selección y las capturas manuales que hayas hecho sobre el resultado parcial.
+- Si al **Reintentar** un texto nuevo reemplaza al anterior, tus correcciones no se traspasan. Puede
+  pasar aunque el reintento tampoco termine, si avanza tanto o más que el anterior.
 - Si el programa se cae mientras exporta, puede quedar en el destino una carpeta oculta o temporal
   que empieza con `.videoscriptio-`; puedes borrarla.
 

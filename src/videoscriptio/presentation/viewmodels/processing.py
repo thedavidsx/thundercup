@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from videoscriptio.application.ports.jobs import Progress, Stage
 from videoscriptio.application.ports.workspace import Workspace, WorkspaceProvider
 from videoscriptio.application.synchronization.cancellation import CancellationSource
-from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.application.synchronization.process_video import ProcessVideo, transcribes
 from videoscriptio.domain.errors import ErrorCode
 from videoscriptio.domain.job import Incident, JobResult, Task
 from videoscriptio.domain.options import ExtractionOptions
@@ -53,6 +53,7 @@ class _Sink(QObject):
 class ProcessingViewModel(QObject):
     changed = Signal()
     finished = Signal()
+    discarded = Signal()  # el trabajo y lo hecho sobre él ya no existen
 
     def __init__(
         self,
@@ -93,6 +94,11 @@ class ProcessingViewModel(QObject):
     def options(self) -> ExtractionOptions:
         """Opciones con que se obtuvo el resultado actual."""
         return self._options
+
+    @property
+    def retry_transcribes(self) -> bool:
+        """«Reintentar» volvería a transcribir."""
+        return transcribes(self._options, self.result)
 
     @property
     def percent(self) -> int | None:
@@ -155,6 +161,7 @@ class ProcessingViewModel(QObject):
         self.result, self.progress, self.error = JobResult(), None, ""
         self.state = State.IDLE
         self._clock.stop()
+        self.discarded.emit()
         self.changed.emit()
 
     def _launch(self, previous: JobResult | None) -> None:
