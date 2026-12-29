@@ -652,7 +652,8 @@ cancelar, solo los que escribió esa exportación; si el programa cae, se van co
 
 Límites: (1) Los JPEG y el PDF final siguen en memoria, así que crece con la cantidad y el detalle de
 las imágenes: con 240 de ruido puro, que casi no se comprime (PDF de 152 MB), llegó a 502 MB, sobre
-los 400 MB. No se midió con imágenes filmadas reales. (2) No se midió en Linux. (3) `_DeferredJpeg`
+los 400 MB. No se midió con imágenes filmadas reales. (2) En Linux, 240 láminas: 205 MB, leídos de
+`VmHWM`, que es solo del propio proceso (`ru_maxrss` hereda el máximo de quien lo lanzó). (3) `_DeferredJpeg`
 depende de cómo ReportLab 5.2.0 lee una imagen; al actualizarlo, las pruebas de PDF deben pasar. (4)
 Exportar a PDF ahora exige el margen de disco del trabajo (D8).
 

@@ -23,11 +23,13 @@ from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
 
 
 def peak_memory_mb() -> int:
-    """Memoria máxima de este proceso (no la de FFmpeg), en MB. `resource` no existe en Windows."""
+    """Memoria máxima de este proceso (no la de FFmpeg), en MB."""
     if sys.platform != "win32":
-        import resource
-
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # Linux: en KB
+        # `VmHWM` es solo de este proceso; `ru_maxrss` hereda el máximo del que lo lanzó.
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1]) // 1024  # viene en KB
+        return 0
 
     import ctypes
     from ctypes import wintypes
