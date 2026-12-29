@@ -3,6 +3,7 @@
 import pytest
 
 from videoscriptio.domain.hallucination import ContinuityGuard, Heard, compression_ratio
+from videoscriptio.domain.phrases import PAUSE_MS
 from videoscriptio.domain.voice_prompt import (
     ECHO_WORDS,
     EXAMPLES,
@@ -118,6 +119,59 @@ def test_three_equal_texts_in_a_row_are_a_loop():
 
 def test_two_repetitions_are_not_a_loop():
     items = [say("Sí.", 0), say("Sí.", 1), say("Claro.", 2)]
+    assert feed(items) == (items, [])
+
+
+def said(*starts: int, lasting: int = 1_000) -> list[Heard]:
+    """El mismo texto en cada uno de esos segundos."""
+    return [Heard(s * 1000, s * 1000 + lasting, "De acuerdo.") for s in starts]
+
+
+# Cada fila: los tramos de audio (uno por corte, cada uno con su guardia) y lo que se vuelve a
+# transcribir, como intervalos en milisegundos.
+REPETITIONS = {
+    "separadas-30-s": ([said(0, 30, 60)], []),
+    "cada-20-s-por-10-min": ([said(*range(0, 600, 20), lasting=600)], []),
+    "seguidas": ([said(0, 1, 2)], [(0, 3_000)]),
+    "bucle-largo": ([said(*range(30))], [(s * 1000, (s + 3) * 1000) for s in range(0, 30, 3)]),
+    "empieza-tras-una-pausa": ([said(0, 30, 31, 32)], [(30_000, 33_000)]),
+    # El corte de 20 min separa la guardia: las dos de antes no se suman a las tres de después.
+    "partido-por-el-corte": (
+        [said(1198, 1199), said(1200, 1201, 1202)],
+        [(1_200_000, 1_203_000)],
+    ),
+}
+
+
+@pytest.mark.parametrize("row", REPETITIONS)
+def test_only_repetitions_without_a_pause_are_a_loop(row):
+    stretches, expected = REPETITIONS[row]
+    results = [feed(items) for items in stretches]
+    redone = [span for _, redo in results for span in redo]
+    measured = len(redone), sum(end - start for start, end in redone) / 1000
+    assert measured == (len(expected), sum(end - start for start, end in expected) / 1000)
+    assert redone == expected
+    # lo que no se vuelve a transcribir sale completo y en orden
+    assert [h for settled, _ in results for h in settled] == [
+        h
+        for items in stretches
+        for h in items
+        if not any(start <= h.start_ms < end for start, end in expected)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("silence_ms", "loops"),
+    [(0, True), (PAUSE_MS - 1, True), (PAUSE_MS, False)],
+    ids=["sin-silencio", "bajo-la-pausa", "una-pausa"],
+)
+def test_the_pause_that_separates_repetitions_is_the_one_that_ends_a_phrase(silence_ms, loops):
+    items = [Heard(n * (500 + silence_ms), n * (500 + silence_ms) + 500, "Sí.") for n in range(3)]
+    assert bool(feed(items)[1]) is loops
+
+
+def test_a_pause_restarts_the_count():
+    items = said(0, 1, 30, 31)
     assert feed(items) == (items, [])
 
 

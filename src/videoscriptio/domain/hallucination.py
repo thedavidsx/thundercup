@@ -14,9 +14,9 @@ import zlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from videoscriptio.domain.phrases import RawWord
+from videoscriptio.domain.phrases import PAUSE_MS, RawWord
 
-LOOP_REPEATS = 3  # el mismo texto tres veces seguidas es un bucle
+LOOP_REPEATS = 3  # el mismo texto tres veces, sin una pausa entre medio, es un bucle
 NO_SPEECH = 0.6
 LOW_CONFIDENCE = -1.0
 COMPRESSION = 2.4  # igual que el umbral del propio motor
@@ -66,7 +66,8 @@ def suspicious_span(items: Sequence[Heard]) -> tuple[int, int] | None:
     for index, item in enumerate(items):
         if is_doubtful(item):
             return index, index
-        if keys[index] != keys[start]:
+        apart = index > 0 and item.start_ms - items[index - 1].end_ms >= PAUSE_MS
+        if apart or keys[index] != keys[start]:
             start = index
         if keys[index] and index - start + 1 >= LOOP_REPEATS:
             return start, index
