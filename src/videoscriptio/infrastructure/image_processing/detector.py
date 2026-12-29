@@ -15,6 +15,7 @@ from videoscriptio.infrastructure.media.arguments import restricted_input
 from videoscriptio.infrastructure.media.binaries import MediaBinaries
 from videoscriptio.infrastructure.media.limits import MediaLimits
 from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.infrastructure.security.source_validator import reading_source
 
 
 class FFmpegChangeDetector:
@@ -57,11 +58,12 @@ class FFmpegChangeDetector:
             count += 1
             on_progress(min(1.0, time_ms / media.duration_ms))
 
-        self._runner.stream(
-            command,
-            consume,
-            timeout_s=self._limits.detection_timeout_s,
-            cancellation=cancellation,
-            chunk_size=size,
-        )
+        with reading_source(media):
+            self._runner.stream(
+                command,
+                consume,
+                timeout_s=self._limits.detection_timeout_s,
+                cancellation=cancellation,
+                chunk_size=size,
+            )
         return [instant for instant in tracker.instants if instant < media.duration_ms]

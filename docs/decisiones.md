@@ -738,3 +738,22 @@ reemplazarlo entero, también si el reintento falla pero llega igual o más lejo
 antes de saber qué oirá el motor: si el texto vuelve idéntico, las correcciones se quedan igual.
 (3) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (4) Se
 probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo.
+
+## D29 · El video que se lee es el que se importó
+
+**Qué se hace.** `Media` lleva el tamaño y la fecha leídos al importar, fuera de su `repr`. Una sola
+comprobación (`ensure_unchanged`, junto al validador de origen) los compara con el archivo: si no
+está, `SOURCE_NOT_FOUND`; si el tamaño o la fecha son otros, o hay un enlace o una carpeta en su
+lugar, `SOURCE_CHANGED`. Cada lectura de FFmpeg (fotograma, búsqueda de cambios, audio y forma de
+onda) va dentro de `reading_source`, que comprueba antes y después, así que lo leído de un archivo
+que cambió no sale del adaptador y «Reintentar» pasa por lo mismo. Si la lectura falla porque el
+archivo cambió, se informa eso y no la falla del motor; cancelar sigue siendo cancelar. El índice de
+marcas solo se guarda si el archivo seguía igual después de leerlo. Transcribir usa el audio ya
+extraído y no comprueba de nuevo.
+
+**Límites.** (1) No se calcula la huella del contenido: un archivo distinto con el mismo tamaño y la
+misma fecha pasa por el original, y también uno que cambie y vuelva a quedar igual durante una
+lectura. (2) No se vigila en segundo plano: el aviso aparece al leer. Si falla la forma de onda
+queda la barra de tiempo, sin mensaje; este sale al procesar o capturar. (3) El reproductor de
+Revisar abre lo que haya en la ruta: puede mostrar el archivo nuevo. (4) Se probó en un disco local
+de Windows, no en unidades de red ni con archivos de OneDrive sin descargar.

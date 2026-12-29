@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from array import array
 from bisect import bisect_right
-from pathlib import Path
 
 from videoscriptio.application.ports.jobs import Cancellation
 from videoscriptio.application.ports.media import Frame
@@ -21,6 +20,10 @@ from videoscriptio.infrastructure.media.arguments import restricted_input
 from videoscriptio.infrastructure.media.binaries import MediaBinaries
 from videoscriptio.infrastructure.media.limits import MediaLimits
 from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.infrastructure.security.source_validator import (
+    ensure_unchanged,
+    reading_source,
+)
 
 _PTS = re.compile(r"Parsed_showinfo.*?\bpts_time:\s*(-?[\d.]+)")
 _PNG_SIZE = slice(16, 24)
@@ -48,9 +51,13 @@ class FFmpegFrameReader:
         self._binaries = binaries
         self._runner = runner
         self._limits = limits
-        self._indexed: tuple[str, int, array[int]] | None = None
+        self._indexed: tuple[str, array[int]] | None = None
 
     def read(self, media: Media, at_ms: int, cancellation: Cancellation | None = None) -> Frame:
+        with reading_source(media):
+            return self._extract(media, at_ms, cancellation)
+
+    def _extract(self, media: Media, at_ms: int, cancellation: Cancellation | None) -> Frame:
         timeline = self._timeline(media, cancellation)
         # Un milisegundo entero puede quedar justo antes de la marca (33 ms ante 33,333 ms).
         position = bisect_right(timeline, at_ms * 1000 + 999) - 1
@@ -100,14 +107,8 @@ class FFmpegFrameReader:
         )
 
     def _timeline(self, media: Media, cancellation: Cancellation | None) -> array[int]:
-        try:
-            modified = Path(media.source).stat().st_mtime_ns
-        except OSError as error:
-            raise VideoScriptioError(ErrorCode.SOURCE_NOT_FOUND) from error
-        if self._indexed and self._indexed[:2] == (media.id, modified):
-            return self._indexed[2]
         if self._indexed and self._indexed[0] == media.id:
-            raise VideoScriptioError(ErrorCode.SOURCE_CHANGED)
+            return self._indexed[1]
         command = [
                 str(self._binaries.ffprobe),
                 "-v",
@@ -129,5 +130,6 @@ class FFmpegFrameReader:
         timeline = parse_timeline(output.stdout, media.origin_ms * 1000)
         if not timeline:
             raise VideoScriptioError(ErrorCode.FRAME_UNAVAILABLE)
-        self._indexed = (media.id, modified, timeline)
+        ensure_unchanged(media)  # un índice leído de otro archivo no se guarda
+        self._indexed = (media.id, timeline)
         return timeline
