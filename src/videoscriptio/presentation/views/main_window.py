@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QResizeEvent, QShortcut
 from PySide6.QtWidgets import QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget
 
 from videoscriptio.application.ports.storage import WindowMemory
 from videoscriptio.presentation.components.header import Header
+from videoscriptio.presentation.components.lost_corrections import LostCorrections
 from videoscriptio.presentation.components.player import VideoPlayer
 from videoscriptio.presentation.components.theme_picker import ThemePicker
 from videoscriptio.presentation.viewmodels.background import BackgroundTasks
@@ -161,13 +163,14 @@ class MainWindow(QMainWindow):
         self.show_stage(CONFIGURE)
 
     def _retry(self) -> None:
-        # Transcribir de nuevo es lo único del reintento que bota algo hecho por la persona.
+        # Transcribir de nuevo es lo único del reintento que puede dejar fuera una corrección.
         if (
             self.processing.retry_transcribes
             and self.review.review.corrected
             and not self.ask(
                 "¿Reintentar la transcripción?",
-                "El texto se transcribe de nuevo y se perderán tus correcciones.",
+                "El texto se transcribe de nuevo. Tus correcciones se conservan donde la frase "
+                "no cambie; las demás se mostrarán al terminar.",
                 "Reintentar",
             )
         ):
@@ -187,6 +190,16 @@ class MainWindow(QMainWindow):
             self.show_stage(REVIEW)
         else:
             self.show_stage(CONFIGURE)
+        self._show_lost_corrections()
+
+    def _show_lost_corrections(self) -> None:
+        review = self.review.review
+        if not review.lost:
+            return
+        box = LostCorrections(len(review.lost), self.review.lost_text, self)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.finished.connect(lambda _result: review.dismiss_lost())  # recién al cerrarlo
+        box.open()
 
     def _export_finished(self) -> None:
         if self._closing:

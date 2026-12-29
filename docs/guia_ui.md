@@ -14,6 +14,8 @@ Qué debe mostrar cada etapa y con qué medidas. Los valores de color de abajo s
 
 En producción impedir saltos a etapas sin datos. Volver a configuración conserva el trabajo hasta confirmar reprocesamiento. Antes de descartar correcciones avisar al usuario. Evitar que los avisos de larga duración desaparezcan antes de poder leerlos.
 
+Al transcribir de nuevo, las correcciones cuya frase cambió se muestran al terminar en un cuadro que espera a que la persona lo cierre: cuántas son, cada una con su minuto y su texto, desplazamiento si son muchas, **Copiar** como acción principal y **Cerrar**. Debe caber en 911 × 512.
+
 ## Revisión sincronizada
 
 - Pulsar el tiempo o una miniatura mueve el reproductor. El borde indica posición. La casilla controla inclusión en la salida sin mover el reproductor. No confundir ambos estados.

@@ -728,16 +728,22 @@ exporta un video con el ejecutable.
 
 **Qué se hace.** La revisión dura lo mismo que el trabajo: tras un reintento se pone al día
 (`Review.reload`) en vez de armarse de nuevo, y se descarta solo con el trabajo (otro video o
-procesar de nuevo). Las correcciones se quedan mientras el texto reconocido sea idéntico: la tarea no
-se repitió, el reintento llegó menos lejos o volvió a oír lo mismo. Las capturas a mano se quedan
-siempre, una por fotograma, y una que vuelve a salir conserva su marca. Si se va a transcribir de
-nuevo y hay correcciones, se pregunta antes.
+procesar de nuevo). Las capturas a mano se quedan siempre, una por fotograma, y una que vuelve a
+salir conserva su marca. Si se va a transcribir de nuevo y hay correcciones, se pregunta antes.
 
-**Límites.** (1) No se fusionan correcciones con un texto nuevo: basta un segmento distinto para
-reemplazarlo entero, también si el reintento falla pero llega igual o más lejos. (2) La pregunta sale
-antes de saber qué oirá el motor: si el texto vuelve idéntico, las correcciones se quedan igual.
-(3) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (4) Se
-probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo.
+**Correcciones (TC-019).** Cuando llega otro texto, una corrección pasa al segmento nuevo solo si
+coinciden inicio, fin y texto original: sin parecidos ni tiempos aproximados. El identificador no
+cuenta, porque es la posición. Las frases idénticas se emparejan en orden. Las que no calzan se
+muestran al terminar, con su minuto y el texto corregido, en un cuadro con **Copiar**; quedan
+disponibles hasta cerrarlo. La copia, también con Ctrl+C dentro del cuadro, lleva las marcas de
+privacidad de D27.
+
+**Límites.** (1) No se unen ni se dividen correcciones: si la frase se parte, se junta, cambia una
+letra o se corre un milisegundo, va al cuadro. (2) Cerrar el cuadro, también con Escape, las
+descarta: no se guardan en ninguna parte. (3) La pregunta sale antes de saber qué oirá el motor.
+(4) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (5) Se
+probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo;
+no se midió cuántas frases repite idénticas el motor real entre dos transcripciones.
 
 ## D29 · El video que se lee es el que se importó
 

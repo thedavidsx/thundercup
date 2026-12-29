@@ -1,6 +1,9 @@
+import random
+from collections import Counter
+
 import pytest
 
-from videoscriptio.application.synchronization.review import Review
+from videoscriptio.application.synchronization.review import Review, describe_lost
 from videoscriptio.domain.association import segment_at
 from videoscriptio.domain.captures import Capture, CaptureOrigin
 from videoscriptio.domain.job import JobResult
@@ -142,3 +145,162 @@ def test_search_ignores_case_and_accents_and_sees_corrections(review):
     assert [s.id for s in review.search("cancion")] == ["c"]
     assert review.search("tercero") == ()
     assert len(review.search("  ")) == 3
+
+
+# TC-019: al transcribir de nuevo, una corrección pasa solo a su misma frase.
+
+
+def times_and_text(segment):
+    return segment.start_ms, segment.end_ms, segment.original_text
+
+
+def renumbered(*heard):
+    """Como los entrega otra transcripción: el identificador depende solo de la posición."""
+    return tuple(
+        Segment(f"s{n}", start, end, text) for n, (start, end, text) in enumerate(heard, 1)
+    )
+
+
+AGAIN = tuple(map(times_and_text, SEGMENTS))
+A, B, C = AGAIN
+
+
+def corrected_and_heard_again(*heard):
+    review = Review(JobResult(segments=SEGMENTS))
+    for segment_id, text in (("a", "uno"), ("b", "dos"), ("c", "tres")):
+        review.edit(segment_id, text)
+    review.reload(JobResult(segments=renumbered(*heard)))
+    return review
+
+
+def kept(review):
+    return [
+        (*times_and_text(s), s.edited_text) for s in review.segments if s.edited_text is not None
+    ]
+
+
+def lost(review):
+    return [(s.start_ms, s.edited_text) for s in review.lost]
+
+
+@pytest.mark.parametrize(
+    ("heard", "expected_kept", "expected_lost"),
+    [
+        pytest.param(AGAIN, [(*A, "uno"), (*B, "dos"), (*C, "tres")], [], id="todo igual"),
+        pytest.param(
+            (*AGAIN, (9000, 9900, "cuarto")),
+            [(*A, "uno"), (*B, "dos"), (*C, "tres")],
+            [],
+            id="segmentos nuevos al final",
+        ),
+        pytest.param((A, C), [(*A, "uno"), (*C, "tres")], [(3000, "dos")], id="uno eliminado"),
+        pytest.param(
+            (A, (3000, 4000, "seg"), (4000, 5000, "undo"), C),
+            [(*A, "uno"), (*C, "tres")],
+            [(3000, "dos")],
+            id="uno dividido",
+        ),
+        pytest.param(
+            (A, (3001, 5000, "segundo"), (7000, 9001, "tercero")),
+            [(*A, "uno")],
+            [(3000, "dos"), (7000, "tres")],
+            id="mismo texto en otro tiempo",
+        ),
+        pytest.param(
+            (A, (3000, 5000, "Segundo"), C),
+            [(*A, "uno"), (*C, "tres")],
+            [(3000, "dos")],
+            id="mismo tiempo con otro texto",
+        ),
+        pytest.param((), [], [(0, "uno"), (3000, "dos"), (7000, "tres")], id="sin voz"),
+    ],
+)
+def test_a_correction_moves_only_to_the_same_times_and_text(heard, expected_kept, expected_lost):
+    review = corrected_and_heard_again(*heard)
+    assert kept(review) == expected_kept
+    assert lost(review) == expected_lost
+    assert [times_and_text(s) for s in review.segments] == list(heard)
+
+
+def test_a_new_phrase_before_shifts_the_identifiers_but_not_the_corrections():
+    review = corrected_and_heard_again((1000, 2000, "nuevo"), B, C)
+    assert [(s.original_text, s.edited_text) for s in review.segments] == [
+        ("nuevo", None),
+        ("segundo", "dos"),
+        ("tercero", "tres"),
+    ]
+    assert lost(review) == [(0, "uno")]
+
+
+def test_two_identical_phrases_keep_each_correction_in_its_turn():
+    twice = ((0, 1000, "sí"), (0, 1000, "sí"))
+    review = Review(JobResult(segments=renumbered(*twice)))
+    review.edit("s2", "la segunda")
+    review.reload(JobResult(segments=renumbered(*twice, (2000, 3000, "ya"))))
+    assert [s.edited_text for s in review.segments] == [None, "la segunda", None]
+    review.reload(JobResult(segments=renumbered(twice[0])))  # queda una sola: era la primera
+    assert [s.edited_text for s in review.segments] == [None]
+    assert lost(review) == [(0, "la segunda")]
+
+
+def test_an_emptied_phrase_is_also_a_correction():
+    review = Review(JobResult(segments=SEGMENTS))
+    review.edit("b", "")
+    review.reload(JobResult(segments=renumbered(*AGAIN)))
+    assert [s.edited_text for s in review.segments] == [None, "", None]
+    review.reload(JobResult(segments=renumbered(A, C)))
+    assert lost(review) == [(3000, "")]
+
+
+def test_lost_corrections_stay_until_they_are_dismissed():
+    review = corrected_and_heard_again(A, C)
+    review.reload(JobResult(segments=renumbered(C)))
+    review.reload(JobResult(segments=renumbered(C)))  # el mismo resultado no las repite
+    assert lost(review) == [(0, "uno"), (3000, "dos")]
+    assert kept(review) == [(*C, "tres")]
+    review.dismiss_lost()
+    assert review.lost == ()
+    assert kept(review) == [(*C, "tres")]
+
+
+@pytest.mark.parametrize(
+    ("duration_ms", "clock"), [(9000, "00:03"), (3_600_000, "00:00:03")], ids=["corto", "una hora"]
+)
+def test_the_lost_ones_are_listed_with_their_minute_and_their_correction(duration_ms, clock):
+    review = Review(JobResult(segments=SEGMENTS))
+    review.edit("b", "corregido")
+    review.edit("c", "")
+    review.reload(JobResult())
+    empty = clock.replace("03", "07")
+    assert describe_lost(review.lost, duration_ms) == (
+        f"[{clock}] corregido\n\n[{empty}] (dejaste esta frase sin texto)"
+    )
+    assert describe_lost((), duration_ms) == ""
+
+
+def random_transcription(rng):
+    """Pocos tiempos y textos posibles, para que coincidan, se repitan y se solapen."""
+    heard = sorted(
+        (start, start + rng.choice((1000, 2000)), rng.choice(("sí", "no", "ya")))
+        for start in rng.choices((0, 1000, 2000), k=rng.randrange(9))
+    )
+    return renumbered(*heard)
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_kept_plus_shown_are_always_the_corrections_there_were(seed):
+    rng = random.Random(seed)
+    for _ in range(100):
+        review = Review(JobResult(segments=random_transcription(rng)))
+        made = Counter()
+        for number, segment in enumerate(review.segments):
+            if rng.random() < 0.6:
+                text = f"corrección {number}"  # única: delata si cambia de frase
+                review.edit(segment.id, text)
+                made[(*times_and_text(segment), text)] += 1
+        for _again in range(rng.randrange(1, 4)):  # sin cerrar el cuadro entre una y otra
+            heard = random_transcription(rng)
+            review.reload(JobResult(segments=heard))
+            assert [times_and_text(s) for s in review.segments] == list(map(times_and_text, heard))
+        shown = Counter((*times_and_text(s), s.edited_text) for s in review.lost)
+        assert Counter(kept(review)) + shown == made

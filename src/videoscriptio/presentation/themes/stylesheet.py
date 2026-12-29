@@ -87,6 +87,10 @@ QSplitter::handle {{ background: transparent; }}
 QToolTip {{ background: {c.tooltip}; color: {c.on_tooltip}; border: 1px solid {c.border};
     padding: 6px; }}
 QDialog, QMessageBox, QFileDialog {{ background: {c.background}; }}
+QDialog QPlainTextEdit {{ background: {c.surface}; border: 1px solid {c.border};
+    border-radius: {t.RADIUS_CONTROL}px; padding: 8px;
+    selection-background-color: {c.action}; selection-color: {c.on_action}; }}
+QDialog QPlainTextEdit:focus {{ border: 2px solid {c.focus}; }}
 QMenu {{ background: {c.surface}; color: {c.text}; border: 1px solid {c.border}; padding: 4px; }}
 QMenu::item {{ padding: 6px 24px; background: transparent; }}
 QMenu::item:selected {{ background: {c.selection}; color: {c.text}; }}
