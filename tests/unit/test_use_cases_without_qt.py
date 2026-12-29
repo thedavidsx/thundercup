@@ -1,12 +1,12 @@
 """Prueba decisiva de T01, primera mitad: los casos de uso con dobles y sin Qt."""
 
-from thundercup.application.captures.add_capture import AddCapture
-from thundercup.application.captures.store_capture import StoreCapture
-from thundercup.application.ports.images import ReducedImage
-from thundercup.application.ports.media import Frame, ValidatedSource
-from thundercup.application.video.open_video import OpenVideo
-from thundercup.domain.captures import CaptureOrigin
-from thundercup.domain.media import Media
+from videoscriptio.application.captures.add_capture import AddCapture
+from videoscriptio.application.captures.store_capture import StoreCapture
+from videoscriptio.application.ports.images import ReducedImage
+from videoscriptio.application.ports.media import Frame, ValidatedSource
+from videoscriptio.application.video.open_video import OpenVideo
+from videoscriptio.domain.captures import CaptureOrigin
+from videoscriptio.domain.media import Media
 
 MEDIA = Media("a", "v.mp4", "/x/v.mp4", 30_000, 320, 240, 0, True)
 

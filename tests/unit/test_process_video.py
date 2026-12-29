@@ -3,19 +3,19 @@ from dataclasses import replace
 
 import pytest
 
-from thundercup.application.captures.extract_captures import CaptureLimits, ExtractCaptures
-from thundercup.application.captures.store_capture import StoreCapture
-from thundercup.application.ports.images import ReducedImage
-from thundercup.application.ports.media import Frame
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.domain.captures import CaptureOrigin, interval_instants, merge_instants
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.job import Incident, Task
-from thundercup.domain.media import Media
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.domain.segments import RawSegment
-from thundercup.infrastructure.logging.events import LoggingJournal
+from videoscriptio.application.captures.extract_captures import CaptureLimits, ExtractCaptures
+from videoscriptio.application.captures.store_capture import StoreCapture
+from videoscriptio.application.ports.images import ReducedImage
+from videoscriptio.application.ports.media import Frame
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.domain.captures import CaptureOrigin, interval_instants, merge_instants
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.job import Incident, Task
+from videoscriptio.domain.media import Media
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.infrastructure.logging.events import LoggingJournal
 
 MEDIA = Media("a", "v.mp4", "/x/v.mp4", 30_000, 320, 240, 0, True)
 OPTIONS = ExtractionOptions(
@@ -33,7 +33,7 @@ class Reader:
             self.source.request()
         cancellation.check()
         if at_ms == self.fail_at:
-            raise ThunderCupError(ErrorCode.ENGINE_FAILED)
+            raise VideoScriptioError(ErrorCode.ENGINE_FAILED)
         time = at_ms - at_ms % self.frame_ms
         return Frame(time, 1, 1, str(time).encode())
 
@@ -49,7 +49,7 @@ class Folder:
 
     def ensure_space(self, needed):
         if needed > self.free:
-            raise ThunderCupError(ErrorCode.NO_SPACE)
+            raise VideoScriptioError(ErrorCode.NO_SPACE)
 
 
 class Images:
@@ -76,8 +76,15 @@ class Sink(list):
 
 
 class Journal(list):
+    def __init__(self):
+        super().__init__()
+        self.failures = []
+
     def record(self, event, *, job="", code="", elapsed_ms=None):
         self.append((event, job, code, elapsed_ms))
+
+    def failure(self, error, *, job=""):
+        self.failures.append((type(error), job))
 
 
 def run(
@@ -164,7 +171,7 @@ class Voice:
         for segment in self.segments:
             collect(segment)
         if self.error:
-            raise ThunderCupError(self.error)
+            raise VideoScriptioError(self.error)
         return self.language
 
 
@@ -244,20 +251,104 @@ def test_the_journal_records_the_failure_code_and_the_cancellation():
     assert cancelled[-1][:3] == ("job_ended", "x", "cancelled")
 
 
-def test_an_unexpected_error_is_recorded_and_not_swallowed():
+class Exploding(Reader):
+    """Falla con algo que la aplicación no tiene previsto, y con un mensaje que no debe salir."""
+
+    def __init__(self, fail_at=0):
+        super().__init__()
+        self.explode_at = fail_at
+
+    def read(self, media, at_ms, cancellation=None):
+        if at_ms == self.explode_at:
+            raise RuntimeError("/home/ana/clave-secreta.mp4")
+        return super().read(media, at_ms, cancellation)
+
+
+class ExplodingVoice:
+    def __init__(self, segments=()):
+        self.segments = segments
+
+    def execute(self, media, options, workspace, sink, cancellation, collect):
+        for segment in self.segments:
+            collect(segment)
+        raise KeyError("dijo algo privado")
+
+
+def test_an_unexpected_failure_in_the_captures_still_transcribes_and_keeps_both():
+    journal = Journal()
+    voice = Voice([RawSegment(0, 900, "hola")])
+    result, _ = run(Exploding(fail_at=20_000), BOTH, voice=voice, journal=journal)
+    assert times(result) == [0, 10_000]
+    assert [segment.text for segment in result.segments] == ["hola"]
+    assert result.incidents == (Incident(Task.CAPTURES, ErrorCode.UNEXPECTED),)
+    assert result.completed == {Task.TRANSCRIPTION}
+    assert journal.failures == [(RuntimeError, "x")]
+    assert [event[:3] for event in journal[1:]] == [
+        ("task_failed", "x", "unexpected"),
+        ("job_ended", "x", "unexpected"),
+    ]
+
+
+def test_an_unexpected_failure_in_the_transcription_keeps_the_captures_and_the_partial_text():
+    journal = Journal()
+    voice = ExplodingVoice([RawSegment(0, 900, "hola")])
+    result, _ = run(Reader(), BOTH, voice=voice, journal=journal)
+    assert times(result) == [0, 10_000, 20_000]
+    assert [segment.text for segment in result.segments] == ["hola"]
+    assert result.incidents == (Incident(Task.TRANSCRIPTION, ErrorCode.UNEXPECTED),)
+    assert journal.failures == [(KeyError, "x")]
+
+
+def test_a_retry_that_fails_earlier_does_not_take_away_what_was_already_obtained():
+    voice = ExplodingVoice([RawSegment(0, 900, "uno"), RawSegment(1000, 1900, "dos")])
+    first, _ = run(Reader(fail_at=20_000), BOTH, voice=voice)
+    assert (len(first.captures), len(first.segments)) == (2, 2)
+    again, _ = run(Exploding(fail_at=0), BOTH, voice=ExplodingVoice(), previous=first)
+    assert again.captures == first.captures
+    assert again.segments == first.segments
+    assert len(again.incidents) == 2
+
+
+def test_a_retry_that_gets_further_replaces_what_there_was():
+    first, _ = run(Reader(fail_at=10_000), BOTH, voice=Voice([], ErrorCode.TRANSCRIPTION_FAILED))
+    further = ExplodingVoice([RawSegment(0, 900, "hola")])
+    again, _ = run(Exploding(fail_at=20_000), BOTH, voice=further, previous=first)
+    assert times(again) == [0, 10_000]
+    assert [segment.text for segment in again.segments] == ["hola"]
+
+
+def test_an_interruption_of_the_program_is_recorded_and_not_swallowed():
     journal = Journal()
 
-    class Broken(Reader):
+    class Interrupted(Reader):
         def read(self, media, at_ms, cancellation=None):
-            raise RuntimeError
+            raise KeyboardInterrupt
 
-    with pytest.raises(RuntimeError):
-        run(Broken(), journal=journal)
+    with pytest.raises(KeyboardInterrupt):
+        run(Interrupted(), journal=journal)
     assert journal[-1][:3] == ("job_ended", "x", "unexpected")
 
 
+def test_the_log_says_where_an_unexpected_failure_happened_and_never_what_it_said(caplog):
+    caplog.set_level("INFO", "videoscriptio")
+    images = Images()
+    extract = ExtractCaptures(StoreCapture(Exploding(), images), None, images, CaptureLimits())
+    ProcessVideo(extract, None, LoggingJournal()).execute(
+        MEDIA, OPTIONS, Folder(), Sink(), CancellationSource()
+    )
+    failure = next(line for line in caplog.messages if line.startswith("unexpected_error"))
+    # El lugar es el módulo del producto más profundo por donde pasó la falla.
+    assert re.fullmatch(
+        r"unexpected_error job=x type=RuntimeError "
+        r"module=videoscriptio\.application\.captures\.store_capture line=\d+",
+        failure,
+    ), failure
+    assert "secreta" not in caplog.text
+    assert "/home" not in caplog.text
+
+
 def test_the_log_of_a_job_carries_no_file_name_or_text(caplog):
-    caplog.set_level("INFO", "thundercup")
+    caplog.set_level("INFO", "videoscriptio")
     media = Media(
         "a", "clave-secreta.mp4", "/home/ana/clave-secreta.mp4", 30_000, 320, 240, 0, True
     )

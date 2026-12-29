@@ -2,11 +2,11 @@
 
 import pytest
 
-from thundercup.application.exports.document import build_document
-from thundercup.application.exports.names import safe_name
-from thundercup.domain.captures import Capture, CaptureOrigin
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.segments import Segment
+from videoscriptio.application.exports.document import build_document
+from videoscriptio.application.exports.names import safe_name
+from videoscriptio.domain.captures import Capture, CaptureOrigin
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.segments import Segment
 
 
 def capture(time_ms: int, included: bool = True) -> Capture:
@@ -50,7 +50,7 @@ def test_discarded_captures_do_not_enter():
 
 
 def test_nothing_to_export_is_an_error():
-    with pytest.raises(ThunderCupError) as error:
+    with pytest.raises(VideoScriptioError) as error:
         build_document("Clase", (), [capture(1_000, included=False)], True)
     assert error.value.code is ErrorCode.EXPORT_EMPTY
 

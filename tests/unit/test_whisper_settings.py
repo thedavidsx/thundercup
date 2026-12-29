@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.application.ports.transcription import InstalledModel, TranscriptionRequest
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.infrastructure.transcription.whisper import WhisperTranscriber
+from videoscriptio.application.ports.transcription import InstalledModel, TranscriptionRequest
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.infrastructure.transcription.whisper import WhisperTranscriber
 
 
 class RecordingRunner:
@@ -73,8 +73,8 @@ def test_the_opening_example_is_for_the_precise_model_only(tmp_path):
 def test_a_folder_of_the_person_that_is_the_precise_model_gets_the_precise_settings(tmp_path):
     """Una copia propia del modelo preciso es el mismo modelo y recibe la misma mejora."""
     from tests.security.test_model_install import CONTENT_128, own_folder, spec_of
-    from thundercup.infrastructure.filesystem.preferences import JsonPreferences
-    from thundercup.infrastructure.transcription.models import LocalSpeechModels
+    from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+    from videoscriptio.infrastructure.transcription.models import LocalSpeechModels
 
     precise = spec_of(CONTENT_128, "precise", "org/precise")
     models = LocalSpeechModels(

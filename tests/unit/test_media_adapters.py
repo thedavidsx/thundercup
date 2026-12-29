@@ -2,13 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.application.ports.media import ValidatedSource
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.media.binaries import MediaBinaries
-from thundercup.infrastructure.media.ffmpeg_frames import parse_timeline
-from thundercup.infrastructure.media.ffprobe import FFprobeMediaProbe
-from thundercup.infrastructure.media.limits import MediaLimits
-from thundercup.infrastructure.media.process import ProcessOutput
+from videoscriptio.application.ports.media import ValidatedSource
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.media.binaries import MediaBinaries
+from videoscriptio.infrastructure.media.ffmpeg_frames import parse_timeline
+from videoscriptio.infrastructure.media.ffprobe import FFprobeMediaProbe
+from videoscriptio.infrastructure.media.limits import MediaLimits
+from videoscriptio.infrastructure.media.process import ProcessOutput
 
 SOURCE = ValidatedSource("/x/v.mp4", "v.mp4", 10, 1)
 
@@ -27,7 +27,7 @@ def probe(stdout: str):
 
 
 def code(stdout: str) -> ErrorCode:
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         probe(stdout)
     return caught.value.code
 

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import faster_whisper
 
-from thundercup.infrastructure.transcription.worker import main
+from videoscriptio.infrastructure.transcription.worker import main
 
 RATE = 16_000
 

@@ -3,7 +3,7 @@
 import pytest
 from PySide6.QtCore import QRect
 
-from thundercup.presentation.views.window_placement import FRAME_HEIGHT, Placement, place
+from videoscriptio.presentation.views.window_placement import FRAME_HEIGHT, Placement, place
 
 FULL_HD = QRect(0, 0, 1920, 1040)  # sin la barra de tareas
 LAPTOP = QRect(0, 0, 1366, 728)  # 1366 × 768 sin la barra de tareas

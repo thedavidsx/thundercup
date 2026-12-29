@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.infrastructure.filesystem.preferences import JsonPreferences, RememberedFolder
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences, RememberedFolder
 
 
 def memory(tmp_path):

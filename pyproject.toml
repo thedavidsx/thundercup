@@ -3,8 +3,8 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "thundercup"
-version = "0.2.0"
+name = "videoscriptio"
+version = "0.2.1"
 description = "Convierte videos locales en transcripciones, imágenes y documentos."
 readme = "README.md"
 license = "MIT"
@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.gui-scripts]
-thundercup = "thundercup.bootstrap.main:main"
+videoscriptio = "videoscriptio.bootstrap.main:main"
 
 [dependency-groups]
 dev = [
@@ -37,7 +37,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/thundercup"]
+packages = ["src/videoscriptio"]
 
 [tool.ruff]
 line-length = 100
@@ -54,7 +54,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "S404", "S603"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S108", "ANN", "S311"]
 "tools/**" = ["T20"]
-"src/thundercup/presentation/**" = ["N802"] # Qt define los nombres de los métodos que se redefinen
+"src/videoscriptio/presentation/**" = ["N802"] # Qt define los nombres de los métodos que se redefinen
 
 [tool.mypy]
 python_version = "3.11"
@@ -75,30 +75,30 @@ markers = [
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["thundercup"]
+source_pkgs = ["videoscriptio"]
 
 [tool.bandit]
 # B404/B603: igual que en Ruff; un único módulo puede lanzar procesos.
 skips = ["B404", "B603"]
 
 [tool.importlinter]
-root_package = "thundercup"
+root_package = "videoscriptio"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Las capas dependen hacia adentro"
 type = "layers"
 layers = [
-    "thundercup.bootstrap",
-    "thundercup.presentation | thundercup.infrastructure",
-    "thundercup.application",
-    "thundercup.domain",
+    "videoscriptio.bootstrap",
+    "videoscriptio.presentation | videoscriptio.infrastructure",
+    "videoscriptio.application",
+    "videoscriptio.domain",
 ]
 
 [[tool.importlinter.contracts]]
 name = "El núcleo no conoce Qt, motores ni procesos"
 type = "forbidden"
-source_modules = ["thundercup.domain", "thundercup.application"]
+source_modules = ["videoscriptio.domain", "videoscriptio.application"]
 forbidden_modules = [
     "PySide6", "cv2", "faster_whisper", "ctranslate2", "reportlab", "numpy",
     "subprocess", "multiprocessing", "socket", "urllib", "http", "shutil", "tempfile", "os",
@@ -108,7 +108,7 @@ allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "La presentación no invoca motores ni procesos"
 type = "forbidden"
-source_modules = ["thundercup.presentation"]
+source_modules = ["videoscriptio.presentation"]
 forbidden_modules = [
     "cv2", "faster_whisper", "ctranslate2", "reportlab",
     "subprocess", "multiprocessing", "socket", "urllib", "http", "shutil", "tempfile",
@@ -118,5 +118,5 @@ allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "La infraestructura no conoce la interfaz"
 type = "forbidden"
-source_modules = ["thundercup.infrastructure"]
+source_modules = ["videoscriptio.infrastructure"]
 forbidden_modules = ["PySide6"]

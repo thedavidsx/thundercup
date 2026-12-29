@@ -3,10 +3,10 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QWidget
 
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.errors import ErrorCode
-from thundercup.presentation.viewmodels.messages import MESSAGES
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.errors import ErrorCode
+from videoscriptio.presentation.viewmodels.messages import MESSAGES
 
 pytestmark = pytest.mark.media
 

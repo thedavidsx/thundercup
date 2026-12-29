@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from tests.support.frame_code import frame_number
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.domain.errors import ErrorCode, ThunderCupError
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 
 pytestmark = pytest.mark.media
 
@@ -91,6 +91,6 @@ def test_variable_frame_rate_offset_origin_and_rotation(use_cases, make_video, f
 def test_damaged_video_is_reported(use_cases, scenes_video, tmp_path):
     broken = tmp_path / "roto.mp4"
     broken.write_bytes(scenes_video.read_bytes()[:3000])
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         use_cases.open_video.execute(str(broken))
     assert caught.value.code is ErrorCode.MEDIA_UNREADABLE

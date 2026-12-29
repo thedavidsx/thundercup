@@ -1,7 +1,7 @@
 import pytest
 
-from thundercup.domain.media import Media
-from thundercup.domain.timeline import Interval, format_clock
+from videoscriptio.domain.media import Media
+from videoscriptio.domain.timeline import Interval, format_clock
 
 
 def test_interval_is_half_open():

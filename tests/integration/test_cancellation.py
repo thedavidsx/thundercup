@@ -7,9 +7,9 @@ import time
 import pytest
 
 from tests.support.processes import descendants, wait_until_gone
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.media.process import ProcessRunner
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.media.process import ProcessRunner
 
 
 def children() -> set[int]:
@@ -35,7 +35,7 @@ def test_cancelling_a_heavy_decode_is_fast_and_clean(binaries):
         "-i", "testsrc2=size=1920x1080:rate=60:duration=600", "-f", "null", "-",
     ]  # fmt: skip
     start = time.monotonic()
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         ProcessRunner().run(command, timeout_s=60, max_output=1000, cancellation=source)
     assert caught.value.code is ErrorCode.CANCELLED
     assert time.monotonic() - start < 2
@@ -47,7 +47,7 @@ def test_a_process_that_ignores_us_is_killed():
     code = "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
     source = CancellationSource()
     cancel_soon(source)
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         ProcessRunner().run(
             [sys.executable, "-c", code], timeout_s=30, max_output=10, cancellation=source
         )
@@ -71,7 +71,7 @@ def test_an_error_while_consuming_also_ends_the_process():
 def test_memory_is_bounded():
     runner = ProcessRunner(max_memory=300 * 1024 * 1024)
     code = "import time; time.sleep(0.3); bytearray(1024 ** 3)"
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         runner.run([sys.executable, "-c", code], timeout_s=20, max_output=10)
     assert caught.value.code is ErrorCode.ENGINE_FAILED
 
@@ -79,6 +79,6 @@ def test_memory_is_bounded():
 def test_nothing_starts_if_already_cancelled():
     source = CancellationSource()
     source.request()
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         ProcessRunner().run(["/no/existe"], timeout_s=1, max_output=1, cancellation=source)
     assert caught.value.code is ErrorCode.CANCELLED

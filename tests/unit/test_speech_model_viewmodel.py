@@ -10,12 +10,12 @@ from tests.security.test_model_install import (
     Server,
     spec_of,
 )
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.transcription.manage_model import ManageSpeechModel
-from thundercup.infrastructure.filesystem.preferences import JsonPreferences
-from thundercup.infrastructure.transcription.models import PRECISE, SMALL, LocalSpeechModels
-from thundercup.presentation.viewmodels.background import BackgroundTasks
-from thundercup.presentation.viewmodels.speech_model import SpeechModelViewModel, format_size
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.transcription.manage_model import ManageSpeechModel
+from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.transcription.models import PRECISE, SMALL, LocalSpeechModels
+from videoscriptio.presentation.viewmodels.background import BackgroundTasks
+from videoscriptio.presentation.viewmodels.speech_model import SpeechModelViewModel, format_size
 
 
 @pytest.fixture

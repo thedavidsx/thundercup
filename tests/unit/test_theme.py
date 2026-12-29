@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from itertools import pairwise
 
 import pytest
 from PySide6.QtCore import QPoint, QRect, Qt
@@ -19,14 +20,15 @@ from PySide6.QtWidgets import (
 )
 
 from tests.support.contrast import DISABLED, TEXT, contrast, luminance, measure
-from thundercup.bootstrap.main import (
+from videoscriptio.bootstrap.main import (
     APP_USER_MODEL_ID,
     configure_application,
     icon_path,
     set_windows_app_id,
 )
-from thundercup.presentation.themes.catalog import LIGHT
-from thundercup.presentation.themes.palette import build_palette
+from videoscriptio.presentation.components.header import Header
+from videoscriptio.presentation.themes.catalog import LIGHT
+from videoscriptio.presentation.themes.palette import build_palette
 
 MIN_CONTRAST = TEXT
 MIN_CONTRAST_DISABLED = DISABLED
@@ -101,7 +103,7 @@ def test_message_box_is_readable_with_dark_system(dark_system):
     configure_application(dark_system)
     box = QMessageBox(
         QMessageBox.Icon.Question,
-        "ThunderCup",
+        "VideoScriptio",
         "¿Descargar el modelo de voz?",
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
     )
@@ -168,8 +170,24 @@ def test_tooltip_palette_is_readable_with_dark_system(dark_system):
 def test_application_has_product_icon(qapp):
     configure_application(qapp)
     assert not qapp.windowIcon().isNull()
-    assert icon_path().endswith("ThunderCup.ico")
+    assert icon_path().endswith("VideoScriptio.ico")
     assert max(size.width() for size in qapp.windowIcon().availableSizes()) >= 48
+
+
+@pytest.mark.parametrize("width", [911, 999, 1000, 1040, 1100])
+def test_the_header_fits_the_product_name_without_squeezing_anything(qtbot, qapp, width):
+    configure_application(qapp)
+    header = Header()
+    qtbot.addWidget(header)
+    header.fit(width)
+    header.resize(width, header.height())
+    header.show()
+    QApplication.processEvents()
+    rows = header.findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    shown = sorted((row for row in rows if row.isVisible()), key=lambda row: row.x())
+    squeezed = [(row.width(), row.sizeHint().width()) for row in shown]
+    assert all(width_now >= wanted for width_now, wanted in squeezed), squeezed
+    assert all(one.geometry().right() < other.x() for one, other in pairwise(shown))
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="El identificador es solo de Windows")
@@ -189,6 +207,6 @@ def test_measure_detects_the_original_failure(dark_system):
     """Antes: el stylesheet fijaba el texto oscuro y el fondo seguía siendo el del sistema."""
     dark_system.setStyle("Fusion")
     dark_system.setStyleSheet("* { color: #172B37; }")
-    box = QMessageBox(QMessageBox.Icon.Question, "ThunderCup", "¿Descargar el modelo de voz?")
+    box = QMessageBox(QMessageBox.Icon.Question, "VideoScriptio", "¿Descargar el modelo de voz?")
     assert rendered_contrast(message_label(box)) < MIN_CONTRAST
     box.close()

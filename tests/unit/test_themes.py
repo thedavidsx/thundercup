@@ -8,8 +8,8 @@ import re
 import pytest
 
 from tests.support.contrast import DISABLED, GRAPHIC, TEXT, TEXT_HIGH, contrast
-from thundercup.presentation.themes.catalog import CHOICES, CONTRAST, DEFAULT, SYSTEM, THEMES
-from thundercup.presentation.themes.theme import Theme
+from videoscriptio.presentation.themes.catalog import CHOICES, CONTRAST, DEFAULT, SYSTEM, THEMES
+from videoscriptio.presentation.themes.theme import Theme
 
 ALL = list(THEMES.values())
 

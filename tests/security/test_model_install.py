@@ -6,12 +6,12 @@ import urllib.error
 
 import pytest
 
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.application.transcription.manage_model import ManageSpeechModel
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.filesystem.preferences import JsonPreferences
-from thundercup.infrastructure.transcription.download import HttpsDownloader, _HttpsOnly
-from thundercup.infrastructure.transcription.models import (
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.application.transcription.manage_model import ManageSpeechModel
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.transcription.download import HttpsDownloader, _HttpsOnly
+from videoscriptio.infrastructure.transcription.models import (
     MODELS,
     PRECISE,
     SMALL,
@@ -79,7 +79,7 @@ class Server:
             self.on_chunk()
             consume(data[start : start + 1000])
             if name == self.fail_on:
-                raise ThunderCupError(ErrorCode.DOWNLOAD_FAILED)
+                raise VideoScriptioError(ErrorCode.DOWNLOAD_FAILED)
 
 
 def store(tmp_path, server, specs=(SPEC,)):
@@ -119,7 +119,7 @@ def test_installs_a_pinned_and_verified_model(tmp_path):
 def test_altered_content_is_discarded(tmp_path, name):
     altered = CONTENT | {name: CONTENT[name][:-1] + b"X"}
     models = store(tmp_path, Server(altered))
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         install(models)
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
     assert models.installed() is None
@@ -132,7 +132,7 @@ def test_altered_content_of_a_128_band_model_is_discarded_including_the_preproce
 ):
     altered = CONTENT_128 | {name: CONTENT_128[name][:-1] + b"X"}
     models = store(tmp_path, Server({"grande": altered}), (SPEC_128,))
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         install(models, "grande")
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
     assert models.installed() is None
@@ -140,28 +140,28 @@ def test_altered_content_of_a_128_band_model_is_discarded_including_the_preproce
 
 
 def test_an_oversized_file_stops_early(tmp_path):
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         install(store(tmp_path, Server(CONTENT | {"model.bin": b"\1" * 50_000})))
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
 
 
 def test_interrupted_and_cancelled_downloads_leave_nothing(tmp_path):
     models = store(tmp_path, Server(CONTENT, fail_on="model.bin"))
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         install(models)
     assert caught.value.code is ErrorCode.DOWNLOAD_FAILED
     source = CancellationSource()
     models = store(tmp_path, Server(CONTENT, on_chunk=source.request))
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         install(models, cancellation=source)
     assert caught.value.code is ErrorCode.CANCELLED
     assert list((tmp_path / "modelos").iterdir()) == []
 
 
 def test_only_encrypted_transport():
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         HttpsDownloader().fetch("http://huggingface.co/x", print)
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         HttpsDownloader().fetch("file:///etc/passwd", print)
     with pytest.raises(urllib.error.URLError):
         _HttpsOnly().redirect_request(None, None, 302, "", {}, "http://otro/x")
@@ -186,7 +186,7 @@ def test_a_local_model_must_be_complete(tmp_path):
     assert models.installed().name == "propio"
     (folder / "tokenizer.json").unlink()  # el motor lo pediría por red
     assert models.installed() is None
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         models.use_folder(str(folder))
 
 
@@ -198,7 +198,7 @@ def test_a_128_band_model_without_its_preprocessor_is_rejected_and_the_engine_wo
     (folder / "preprocessor_config.json").unlink()
     assert not is_model_folder(folder)
     assert missing_files(folder) == ("preprocessor_config.json",)
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         store(tmp_path, Server(CONTENT)).use_folder(str(folder))
     assert caught.value.code is ErrorCode.MODEL_INVALID
 
@@ -269,10 +269,10 @@ def test_two_models_can_live_side_by_side_and_the_person_picks(tmp_path):
     assert models.installed().key == "grande"  # el que se acaba de bajar queda en uso
     assert [o.installed for o in models.offers()] == [True, True]
     assert models.choose("mini").key == "mini" and models.installed().key == "mini"
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         store(tmp_path / "otra", Server(content), (SPEC,)).choose("mini")
     assert caught.value.code is ErrorCode.MODEL_MISSING
-    with pytest.raises(ThunderCupError):
+    with pytest.raises(VideoScriptioError):
         models.choose("no-existe")
 
 

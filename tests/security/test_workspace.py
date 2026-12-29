@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.filesystem import workspace as module
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.filesystem import workspace as module
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 
 def test_two_jobs_are_isolated(tmp_path):
@@ -35,7 +35,7 @@ def test_recovery_only_removes_abandoned_own_folders(tmp_path):
     data = tmp_path / "trabajos"
     code = (
         "import sys, os; from pathlib import Path\n"
-        "from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot\n"
+        "from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot\n"
         "w = WorkspaceRoot(Path(sys.argv[1])).create(); w.write('a.png', b'x'); os._exit(1)\n"
     )
     subprocess.run([sys.executable, "-c", code, str(data)], check=False, timeout=60)
@@ -62,10 +62,10 @@ def test_a_full_disk_is_reported_and_leaves_no_partial_file(tmp_path, monkeypatc
         raise OSError(errno.ENOSPC, "lleno")
 
     monkeypatch.setattr(Path, "write_bytes", full)
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         space.write("a.png", b"x")
     assert caught.value.code is ErrorCode.NO_SPACE
     monkeypatch.setattr(module, "FREE_MARGIN", 10**18)
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         space.ensure_space(1)
     assert caught.value.code is ErrorCode.NO_SPACE

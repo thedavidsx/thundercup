@@ -7,10 +7,10 @@ from PySide6.QtCore import QTimer
 
 from tests.support.processes import descendants, wait_until_gone
 from tests.support.synthetic_model import build
-from thundercup.application.ports.jobs import Stage
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.options import CaptureMethod
-from thundercup.presentation.viewmodels.processing import State
+from videoscriptio.application.ports.jobs import Stage
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.presentation.viewmodels.processing import State
 
 pytestmark = pytest.mark.media
 
@@ -18,6 +18,8 @@ pytestmark = pytest.mark.media
 @pytest.fixture
 def window(qtbot, settings, scenes_video):
     window = build_window(build_use_cases(settings), settings)
+    # Desde el comienzo: pytest-qt cierra la ventana antes de que este fixture termine.
+    window.ask = lambda *_: True
     qtbot.addWidget(window)
     window.show()
     window.session.open(str(scenes_video))

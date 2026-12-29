@@ -13,18 +13,21 @@ import numpy as np
 import pytest
 
 from tests.support.pdf_text import _objects, page_texts, positioned_lines
-from thundercup.application.exports.document import ExportFormat, ExportOptions, WarningKind
-from thundercup.application.exports.export_document import ExportDocumentUseCase, ExportFailedError
-from thundercup.domain.captures import Capture, CaptureOrigin
-from thundercup.domain.errors import ErrorCode
-from thundercup.domain.segments import Segment
-from thundercup.infrastructure.exporters.archive import ZipExporter
-from thundercup.infrastructure.exporters.images import PngExporter
-from thundercup.infrastructure.exporters.markdown import MarkdownExporter
-from thundercup.infrastructure.exporters.pdf import PdfExporter
-from thundercup.infrastructure.exporters.text import SrtExporter, TxtExporter
-from thundercup.infrastructure.filesystem.output_folder import DestinationFolder
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.application.exports.document import ExportFormat, ExportOptions, WarningKind
+from videoscriptio.application.exports.export_document import (
+    ExportDocumentUseCase,
+    ExportFailedError,
+)
+from videoscriptio.domain.captures import Capture, CaptureOrigin
+from videoscriptio.domain.errors import ErrorCode
+from videoscriptio.domain.segments import Segment
+from videoscriptio.infrastructure.exporters.archive import ZipExporter
+from videoscriptio.infrastructure.exporters.images import PngExporter
+from videoscriptio.infrastructure.exporters.markdown import MarkdownExporter
+from videoscriptio.infrastructure.exporters.pdf import PdfExporter
+from videoscriptio.infrastructure.exporters.text import SrtExporter, TxtExporter
+from videoscriptio.infrastructure.filesystem.output_folder import DestinationFolder
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 HOSTILE = "<b>negrita</b> &amp; <font color='red'>x</font> ![x](http://malo/p.png)"
 SPANISH = "Canción de la mañana: él pidió más años, ¿y qué? ¡Qué lástima!"
@@ -332,7 +335,7 @@ def test_a_long_document_gets_a_page_number_on_each_page(tmp_path):
 
 def test_what_the_preview_lists_is_what_the_export_writes(tmp_path):
     """La vista previa de T08 sale de los mismos nombres que usan los exportadores."""
-    from thundercup.application.exports.preview import summarize
+    from videoscriptio.application.exports.preview import summarize
 
     case = make_case(tmp_path)
     _, segments, captures, _ = case

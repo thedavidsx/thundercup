@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.bootstrap.settings import Settings, load_settings
-from thundercup.infrastructure.media.binaries import MediaBinaries, locate_binaries
-from thundercup.infrastructure.media.limits import MediaLimits
+from videoscriptio.bootstrap.settings import Settings, load_settings
+from videoscriptio.infrastructure.media.binaries import MediaBinaries, locate_binaries
+from videoscriptio.infrastructure.media.limits import MediaLimits
 
 if os.name != "nt":
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

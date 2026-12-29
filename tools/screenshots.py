@@ -4,6 +4,11 @@ uv run python tools/screenshots.py VIDEO GUION.json CARPETA_DE_SALIDA
 uv run python tools/screenshots.py --demo CARPETA_DE_SALIDA     (genera video y guion de ejemplo)
 uv run python tools/screenshots.py --dialogos CARPETA_DE_SALIDA (diálogos con el sistema en oscuro)
 uv run python tools/screenshots.py --temas CARPETA_DE_SALIDA    (las cuatro etapas en cada tema)
+uv run python tools/screenshots.py --readme docs/imagenes       (las imágenes del README)
+uv run python tools/screenshots.py --compacta CARPETA_DE_SALIDA (etapas y diálogos a 911 × 512)
+uv run python tools/screenshots.py --confirmaciones CARPETA     (avisos antes de perder un trabajo)
+uv run python tools/screenshots.py --onedrive CARPETA           (Destino dentro y fuera de OneDrive)
+uv run python tools/screenshots.py --reintento CARPETA          (Reintentar sin perder lo hecho)
 """
 
 from __future__ import annotations
@@ -21,21 +26,23 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QComboBox, QMenu, QMessageBox, QWidget
 
-from thundercup.application.exports.document import ExportFormat
-from thundercup.application.ports.exports import Exporter
-from thundercup.application.ports.jobs import Progress, Stage
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.bootstrap.main import configure_application
-from thundercup.bootstrap.settings import load_settings
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.options import CaptureMethod
-from thundercup.domain.segments import RawSegment
-from thundercup.infrastructure.media.binaries import locate_binaries
-from thundercup.infrastructure.media.process import ProcessRunner
-from thundercup.presentation.viewmodels.export import ExportState
-from thundercup.presentation.views.main_window import MainWindow
+from videoscriptio.application.exports.document import ExportFormat
+from videoscriptio.application.ports.exports import Exporter
+from videoscriptio.application.ports.jobs import Progress, Stage
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.bootstrap.main import configure_application
+from videoscriptio.bootstrap.settings import load_settings
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.infrastructure.media.binaries import locate_binaries
+from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.presentation.viewmodels.export import ExportState
+from videoscriptio.presentation.viewmodels.messages import message
+from videoscriptio.presentation.viewmodels.processing import State
+from videoscriptio.presentation.views.main_window import MainWindow
 
 
 def wait(ready: Callable[[], bool], timeout_ms: int = 15_000) -> None:
@@ -158,7 +165,7 @@ class Broken:
         self.format = export_format
 
     def export(self, document, images, staged):  # noqa: ANN001, ANN201
-        raise ThunderCupError(ErrorCode.NO_SPACE)
+        raise VideoScriptioError(ErrorCode.NO_SPACE)
 
 
 def export_screens(window: MainWindow, output: Path, neutral: Path) -> None:
@@ -167,7 +174,7 @@ def export_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     Los formularios muestran un destino neutro que no existe y donde no se escribe. La
     exportación real va a una carpeta temporal; ni el avance ni el resultado muestran su ruta.
     """
-    real = Path(tempfile.mkdtemp()) / "Documentos" / "ThunderCup"
+    real = Path(tempfile.mkdtemp()) / "Documentos" / "VideoScriptio"
     exporters = window.export._export._exporters
     working = dict(exporters)
     page = window.export_page
@@ -237,19 +244,217 @@ def theme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
         shoot(menu, output / f"tema-{key}-lista.png")
         menu.close()
         settle(100)
-        box = QMessageBox(
-            QMessageBox.Icon.Warning, "ThunderCup", "¿Procesar de nuevo?", parent=window
-        )
-        box.setInformativeText(
-            "Se reemplazarán el texto, las capturas y las correcciones actuales."
-        )
-        box.addButton("Procesar de nuevo", QMessageBox.ButtonRole.DestructiveRole)
-        box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
+        box = confirmation(window)
         box.show()
         settle(300)
         shoot(box, output / f"tema-{key}-dialogo.png")
         box.close()
     window.themes.commit("light")
+
+
+def confirmation(window: MainWindow) -> QMessageBox:
+    box = QMessageBox(
+        QMessageBox.Icon.Warning, "VideoScriptio", "¿Procesar de nuevo?", parent=window
+    )
+    box.setInformativeText("Se perderá lo que no has exportado: el texto y las capturas.")
+    box.addButton("Procesar de nuevo", QMessageBox.ButtonRole.DestructiveRole)
+    box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
+    return box
+
+
+def shoot_question(trigger: Callable[[], object], target: Path) -> None:
+    """Fotografía el cuadro que abre `trigger` y contesta «Cancelar»."""
+    shown: list[bool] = []
+
+    def grab() -> None:
+        box = QApplication.activeModalWidget()
+        if not isinstance(box, QMessageBox):
+            QTimer.singleShot(100, grab)
+            return
+        shoot(box, target)
+        shown.append(True)
+        next(button for button in box.buttons() if button.text() == "Cancelar").click()
+
+    QTimer.singleShot(300, grab)
+    trigger()
+    if not shown:
+        raise SystemExit("no apareció el cuadro de confirmación")
+
+
+def confirmation_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Los avisos verdaderos al cerrar, abrir otro video y procesar de nuevo (TC-001)."""
+    del window.ask  # vuelve el cuadro real, no la respuesta automática de las otras tandas
+    window.resize(1440, 960)
+    media = window.session.media
+    if media is None:
+        raise SystemExit("no hay un video abierto")
+
+    def reprocess() -> None:
+        window.show_stage(1)
+        window.configure_page.start.click()
+
+    exits: tuple[tuple[str, Callable[[], object]], ...] = (
+        ("cerrar", window.close),
+        ("abrir-otro-video", lambda: window.session.open(media.source)),
+        ("procesar-de-nuevo", reprocess),
+    )
+    for name, trigger in exits:
+        shoot_question(trigger, output / f"confirmacion-{name}.png")
+    # Con solo las imágenes exportadas, el aviso nombra lo que sigue pendiente: el texto.
+    window.configure.output_dir = Path(tempfile.mkdtemp())
+
+    def export_only(*chosen: ExportFormat) -> None:
+        window.show_stage(3)
+        wait(lambda: window.export.plan is not None)
+        for fmt in (ExportFormat.PDF, ExportFormat.MARKDOWN, ExportFormat.TXT, ExportFormat.PNG):
+            window.export.toggle(fmt, fmt in chosen)
+        window.export_page.start.click()
+        wait(lambda: window.export.state is ExportState.DONE, 60_000)
+
+    export_only(ExportFormat.PNG)
+    shoot_question(window.close, output / "confirmacion-cerrar-tras-exportar-solo-png.png")
+    # Cambiar la selección y guardar solo el texto: quedan pendientes las imágenes.
+    window.show_stage(2)
+    window.review.include(window.review.review.captures[0].id, False)
+    export_only(ExportFormat.TXT)
+    shoot_question(window.close, output / "confirmacion-cerrar-tras-exportar-solo-txt.png")
+    window.ask = lambda *_: True
+
+
+SYNCED = Path("C:/Documentos/OneDrive")  # inventada: hace de carpeta de OneDrive
+
+
+def onedrive_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Destino dentro de OneDrive, con el aviso, y fuera, sin él; en Configurar y en Exportar."""
+    window.resize(1440, 960)
+    for name, folder in (("dentro", SYNCED / "VideoScriptio"), ("fuera", neutral)):
+        window.configure.choose_output(str(folder))
+        window.show_stage(1)
+        settle(500)
+        shoot(window, output / f"destino-{name}-de-onedrive.png")
+        window.show_stage(3)
+        window.export.refresh()
+        wait(lambda: window.export.plan is not None)
+        settle(500)  # los avisos agrandan la página: recién después se baja hasta el final
+        bar = window.export_page.body.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        settle(200)
+        shoot(window, output / f"exportar-{name}-de-onedrive.png")
+
+
+class Interrupted:
+    """Una tarea que se corta la primera vez, después de entregar `keep` resultados."""
+
+    def __init__(self, inner, keep: int, code: ErrorCode) -> None:  # noqa: ANN001
+        self.inner, self.keep, self.code = inner, keep, code
+        self.pending = True
+
+    def execute(self, media, options, workspace, sink, cancellation, collect):  # noqa: ANN001, ANN201
+        cut, self.pending = self.pending, False
+        taken = 0
+
+        def limited(item: object) -> None:
+            nonlocal taken
+            if cut and taken == self.keep:
+                raise VideoScriptioError(self.code)
+            taken += 1
+            collect(item)
+
+        return self.inner.execute(media, options, workspace, sink, cancellation, limited)
+
+
+def retry_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """«Reintentar» conserva lo hecho: Revisar antes y después, y el cuadro que pregunta."""
+    window.resize(1440, 960)
+    window.configure.output_dir = neutral
+    process = window.processing._process
+    extraction, voice = process._extract_captures, process._transcribe
+
+    def process_partially() -> None:
+        window.show_stage(1)
+        window.configure.update(
+            method=CaptureMethod.INTERVAL, interval_ms=20_000, skip_similar=False
+        )
+        window.configure_page.start.click()
+        wait(lambda: window.processing.state is State.PARTIAL, 60_000)
+        settle(500)
+
+    def correct() -> None:
+        window.show_stage(2)
+        window.review.edit("s000001", f"{DEMO_LINES[0]} (corregido a mano)")
+
+    def shoot_from_the_top(name: str) -> None:
+        settle(800)
+        # La lista sigue al video; se sube para que la frase corregida salga en la imagen.
+        window.review_page.transcript.scrollToTop()
+        shoot(window, output / name)
+
+    # Fallan las capturas: el texto no se repite y no hay nada que preguntar.
+    process._extract_captures = Interrupted(extraction, 4, ErrorCode.ENGINE_FAILED)
+    process_partially()
+    shoot(window, output / "reintento-1-proceso-incompleto.png")
+    correct()
+    window.review.include(window.review.review.captures[1].id, False)
+    window.player.seek(33_000)
+    wait(lambda: window.review.position_ms == 33_000)
+    window.review_page.capture.click()
+    wait(lambda: not window.review.capturing)
+    shoot_from_the_top("reintento-2-revisar-antes.png")
+    window.show_stage(1)
+    window.processing_page.retry.click()
+    wait(lambda: window.processing.state is State.DONE, 60_000)
+    shoot_from_the_top("reintento-3-revisar-despues.png")
+    # Falla la transcripción y hay una corrección: pregunta antes de repetirla.
+    process._extract_captures = extraction
+    process._transcribe = Interrupted(voice, 8, ErrorCode.TRANSCRIPTION_FAILED)
+    process_partially()
+    correct()
+    window.show_stage(1)
+    del window.ask  # vuelve el cuadro real
+    shoot_question(window.processing_page.retry.click, output / "reintento-4-pregunta.png")
+    window.ask = lambda *_: True
+
+
+def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Las cuatro imágenes que enlaza el README, a 1440 × 960."""
+    window.resize(1440, 960)
+    window.configure.output_dir = neutral
+    for theme, stage, name in (
+        ("light", 1, "configurar"),
+        ("light", 2, "revisar-claro"),
+        ("light", 3, "exportar"),
+        ("dark", 2, "revisar-oscuro"),
+    ):
+        window.themes.commit(theme)
+        window.show_stage(stage)
+        if stage == 3:
+            wait(lambda: window.export.plan is not None)
+        settle(500)
+        shoot(window, output / f"{name}.png")
+    window.themes.commit("light")
+
+
+def compact_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Las cuatro etapas y dos diálogos a 911 × 512, la ventana más chica que se revisa."""
+    window.resize(911, 512)
+    window.configure.output_dir = neutral
+    for stage, name in enumerate(("importar", "configurar", "revisar", "exportar")):
+        window.show_stage(stage)
+        if stage == 3:
+            wait(lambda: window.export.plan is not None)
+        settle(500)
+        shoot(window, output / f"911x512-{stage + 1}-{name}.png")
+    blocked = QMessageBox(
+        QMessageBox.Icon.Critical,
+        "VideoScriptio",
+        message(ErrorCode.DATA_FOLDER_BLOCKED),
+        parent=window,
+    )
+    for box, name in ((confirmation(window), "confirmacion"), (blocked, "datos-anteriores")):
+        box.show()
+        settle(300)
+        shoot(box, output / f"911x512-dialogo-{name}.png")
+        box.close()
 
 
 def dialog_screens(output: Path) -> None:
@@ -266,7 +471,7 @@ def dialog_screens(output: Path) -> None:
     output.mkdir(parents=True, exist_ok=True)
     box = QMessageBox(
         QMessageBox.Icon.Question,
-        "ThunderCup",
+        "VideoScriptio",
         "¿Descargar el modelo de voz?",
     )
     box.addButton("Descargar", QMessageBox.ButtonRole.AcceptRole)
@@ -296,9 +501,16 @@ def main() -> None:
     if sys.argv[1] == "--dialogos":
         dialog_screens(Path(sys.argv[2]))
         return
-    themes_only = sys.argv[1] == "--temas"
-    QUIET = themes_only  # solo la tanda de temas se guarda
-    if sys.argv[1] in ("--demo", "--temas"):
+    batch = {
+        "--temas": theme_screens,
+        "--readme": readme_screens,
+        "--compacta": compact_screens,
+        "--confirmaciones": confirmation_screens,
+        "--onedrive": onedrive_screens,
+        "--reintento": retry_screens,
+    }.get(sys.argv[1])
+    QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
+    if sys.argv[1] == "--demo" or batch:
         output = Path(sys.argv[2])
         video, script = build_demo(Path(tempfile.mkdtemp()))
     else:
@@ -307,8 +519,13 @@ def main() -> None:
     app = QApplication([])
     configure_application(app)
     # Carpeta de destino neutra: la real contiene el nombre de la persona y de su organización.
-    neutral = Path("C:/Documentos/ThunderCup")
-    settings = replace(load_settings(), data_dir=Path(tempfile.mkdtemp()), output_dir=neutral)
+    neutral = Path("C:/Documentos/VideoScriptio")
+    settings = replace(
+        load_settings(),
+        data_dir=Path(tempfile.mkdtemp()),
+        output_dir=neutral,
+        synced_folders=(SYNCED,),
+    )
     use_cases = build_use_cases(settings)
     original = use_cases.process_video
     process = ProcessVideo(original._extract_captures, ScriptedVoice(script), original._journal)
@@ -350,9 +567,9 @@ def main() -> None:
     wait(lambda: window.stages.currentIndex() == 2, 120_000)
     window.review.include(window.review.review.captures[4].id, False)
     settle(800)
-    if themes_only:
+    if batch:
         QUIET = False
-        theme_screens(window, output, neutral)
+        batch(window, output, neutral)
         window.close()
         return
     shoot(window, output / "04-revision.png")

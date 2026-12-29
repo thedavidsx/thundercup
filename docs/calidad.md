@@ -9,7 +9,7 @@ ruff check src tests
 ruff format --check src tests
 mypy src
 lint-imports
-pytest -q --cov=thundercup --cov-report=term-missing
+pytest -q --cov=videoscriptio --cov-report=term-missing
 bandit -r src
 pip-audit
 ```
@@ -18,7 +18,7 @@ Instalar el paquete en modo editable para comprobar imports. Ejecutar pip-audit 
 
 ## Contratos de importación
 
-Configurar Import Linter sobre thundercup y complementar con pruebas de arquitectura para bibliotecas externas. Cubrir como mínimo estas reglas:
+Configurar Import Linter sobre videoscriptio y complementar con pruebas de arquitectura para bibliotecas externas. Cubrir como mínimo estas reglas:
 
 - domain no importa application, presentation, infrastructure ni bootstrap.
 - application no importa presentation, infrastructure ni bootstrap.

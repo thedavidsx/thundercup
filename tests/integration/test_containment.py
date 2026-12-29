@@ -10,9 +10,9 @@ import time
 import pytest
 
 from tests.support.processes import descendants, is_alive, wait_until_gone
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.media.process import ProcessRunner
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.media.process import ProcessRunner
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="el Job Object es de Windows")
 
@@ -51,7 +51,7 @@ def test_cancelling_also_closes_what_the_process_launched_and_does_not_hang():
                 launcher(), output.append, timeout_s=60, cancellation=source, live=True
             )
             outcome.append(None)
-        except ThunderCupError as error:
+        except VideoScriptioError as error:
             outcome.append(error)
 
     worker = threading.Thread(target=run, daemon=True)
@@ -64,7 +64,7 @@ def test_cancelling_also_closes_what_the_process_launched_and_does_not_hang():
     try:
         assert not worker.is_alive(), "cancelar quedó esperando la salida del proceso hijo"
         assert time.monotonic() - start < 3
-        assert isinstance(outcome[0], ThunderCupError)
+        assert isinstance(outcome[0], VideoScriptioError)
         assert outcome[0].code is ErrorCode.CANCELLED
         assert wait_until_gone({inner}) == set()
     finally:
@@ -81,7 +81,7 @@ def test_a_time_out_also_closes_what_the_process_launched():
         holder.append(read_pid(output))
 
     start = time.monotonic()
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         ProcessRunner().stream(launcher(), keep, timeout_s=1.5, live=True)
     assert caught.value.code is ErrorCode.ENGINE_TIMEOUT
     assert time.monotonic() - start < 8, "el plazo vencido quedó esperando al proceso hijo"
@@ -104,7 +104,7 @@ def test_a_native_launcher_that_starts_its_child_at_once_is_also_contained():
     for _ in range(8):
         source = CancellationSource()
         threading.Timer(0.6, source.request).start()
-        with pytest.raises(ThunderCupError):
+        with pytest.raises(VideoScriptioError):
             ProcessRunner().stream(
                 ["cmd", "/c", "ping -n 120 127.0.0.1 >nul"],
                 lambda _chunk: None,
@@ -117,7 +117,7 @@ def test_a_native_launcher_that_starts_its_child_at_once_is_also_contained():
 
 OWNER = (
     "import os, sys, threading\n"
-    "from thundercup.infrastructure.media.process import ProcessRunner\n"
+    "from videoscriptio.infrastructure.media.process import ProcessRunner\n"
     "def on_output(chunk):\n"
     "    print(chunk.split()[0].decode(), flush=True)\n"
     "    os._exit(1)\n"
@@ -127,7 +127,7 @@ OWNER = (
 
 
 def test_if_the_program_falls_the_system_closes_the_auxiliary_and_its_children():
-    """Simula la caída de ThunderCup: el dueño muere de golpe con el trabajo en marcha."""
+    """Simula la caída de VideoScriptio: el dueño muere de golpe con el trabajo en marcha."""
     # Con el trabajo en marcha el dueño informa el pid del hijo del lanzador y cae.
     code = LAUNCHER.format(streams="", ending="time.sleep(120)\n")
     owner = subprocess.run(
@@ -145,6 +145,6 @@ def test_if_the_program_falls_the_system_closes_the_auxiliary_and_its_children()
 def test_memory_is_bounded():
     runner = ProcessRunner(max_memory=300 * 1024 * 1024)
     code = "import time; time.sleep(0.3); bytearray(1024 ** 3)"
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         runner.run([sys.executable, "-c", code], timeout_s=20, max_output=10)
     assert caught.value.code is ErrorCode.ENGINE_FAILED

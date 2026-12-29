@@ -6,23 +6,23 @@ import sys
 
 import pytest
 
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.filesystem.atomic import AtomicFileWriter
-from thundercup.infrastructure.logging.events import log_to_file, record
-from thundercup.infrastructure.media.process import ProcessRunner
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.filesystem.atomic import AtomicFileWriter
+from videoscriptio.infrastructure.logging.events import log_to_file, record
+from videoscriptio.infrastructure.media.process import ProcessRunner
 
 
 def test_the_log_cannot_carry_text_or_paths(caplog):
-    caplog.set_level(logging.INFO, "thundercup")
+    caplog.set_level(logging.INFO, "videoscriptio")
     record("probe_done", job="abc123", code="/home/ana/clave secreta.mp4", elapsed_ms=12)
     record("dijo: hola")
     assert caplog.messages == ["probe_done job=abc123 code=invalid ms=12", "invalid"]
 
 
 def test_the_event_file_holds_only_opaque_events(tmp_path):
-    logger = logging.getLogger("thundercup")
+    logger = logging.getLogger("videoscriptio")
     before = logger.level
-    handler = log_to_file(tmp_path / "registro" / "thundercup.log")
+    handler = log_to_file(tmp_path / "registro" / "videoscriptio.log")
     assert handler is not None
     try:
         record("job_started", job="abc123")
@@ -32,7 +32,7 @@ def test_the_event_file_holds_only_opaque_events(tmp_path):
         logger.removeHandler(handler)
         handler.close()
         logger.setLevel(before)
-    lines = (tmp_path / "registro" / "thundercup.log").read_text("utf8").splitlines()
+    lines = (tmp_path / "registro" / "videoscriptio.log").read_text("utf8").splitlines()
     assert [line.split(" ", 2)[2] for line in lines] == [
         "job_started job=abc123",
         "job_ended job=abc123 code=invalid ms=40",
@@ -43,7 +43,7 @@ def test_the_event_file_holds_only_opaque_events(tmp_path):
 def test_an_unwritable_log_does_not_stop_the_program(tmp_path):
     blocker = tmp_path / "archivo"
     blocker.write_text("no es una carpeta")
-    assert log_to_file(blocker / "registro" / "thundercup.log") is None
+    assert log_to_file(blocker / "registro" / "videoscriptio.log") is None
 
 
 def test_a_dangling_link_is_not_followed_when_writing(tmp_path):
@@ -69,7 +69,7 @@ def test_two_writes_with_the_same_name_lose_nothing(tmp_path):
 
 
 def test_unwritable_destination_is_reported(tmp_path):
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         AtomicFileWriter().write_new(str(tmp_path / "no" / "c.png"), b"x")
     assert caught.value.code is ErrorCode.DESTINATION_NOT_WRITABLE
 
@@ -85,9 +85,9 @@ def test_playback_does_not_print_the_path(scenes_video):
         "import sys\n"
         "from PySide6.QtCore import QTimer\n"
         "from PySide6.QtWidgets import QApplication\n"
-        "from thundercup.bootstrap.main import configure_application\n"
-        "from thundercup.domain.media import Media\n"
-        "from thundercup.presentation.components.player import VideoPlayer\n"
+        "from videoscriptio.bootstrap.main import configure_application\n"
+        "from videoscriptio.domain.media import Media\n"
+        "from videoscriptio.presentation.components.player import VideoPlayer\n"
         "app = QApplication([]); configure_application(app); player = VideoPlayer()\n"
         "shown = []; player.sink.videoFrameChanged.connect(shown.append)\n"
         "player.load(Media('a', 'v', sys.argv[1], 30000, 320, 240, 0, True))\n"
@@ -108,7 +108,7 @@ def test_process_limits():
         ("print('x' * 9_000_000)", {"max_output": 1000}, ErrorCode.MEDIA_LIMIT_EXCEEDED),
         ("raise SystemExit(3)", {}, ErrorCode.ENGINE_FAILED),
     ):
-        with pytest.raises(ThunderCupError) as caught:
+        with pytest.raises(VideoScriptioError) as caught:
             run_python(code, **limits)
         assert caught.value.code is expected
 

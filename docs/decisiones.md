@@ -582,3 +582,159 @@ con el ZIP de la 0.1.0 construido en T09a, con datos de la persona sintéticos (
 nombre de carpeta real); no se bajó el modelo liviano de verdad, no se probó con el programa abierto
 (Windows no deja reemplazar un `.exe` en uso: la guía pide cerrarlo) ni con un usuario estándar. (6)
 El paquete sigue sin firmar y es solo para uso propio (D18).
+
+## D23 · El producto pasa a llamarse VideoScriptio
+
+**Qué cambia.** Producto, paquete, comando, ejecutables, variable de FFmpeg, identificador de Windows,
+icono, receta y ZIP usan el nombre nuevo. El dibujo del logotipo y la versión no cambian. Las
+decisiones anteriores conservan el nombre de su momento. Queda escrito el anterior solo donde hace
+falta reconocerlo: la migración, el instalador, la guía y sus pruebas; `tests/unit/test_product_name.py`
+lo vigila.
+
+**Datos.** Al abrir, antes de leer preferencias, crear el registro o buscar modelos,
+`infrastructure/filesystem/migration.py` renombra la carpeta de datos anterior a `VideoScriptio`. Es un
+solo cambio de nombre en el mismo disco: o pasa todo o no pasa nada, y no copia los modelos. Si ya
+existe la nueva, se usa y la anterior no se toca. Si no se puede renombrar (el programa anterior
+abierto, o un archivo ocupando el nombre nuevo) o la anterior es un enlace o una unión, se avisa y se
+cierra sin crear nada: nunca se parte de cero en silencio. Las rutas elegidas por la persona (destino
+y modelo propio) no se reescriben. Lo ya exportado se queda donde está.
+
+**Instalador.** Instala en `Programs\VideoScriptio`, compara cada archivo copiado con el del paquete
+(SHA-256) y recién entonces quita la instalación anterior, buscada junto al destino, con la misma
+comprobación de forma que protege carpetas ajenas. La renombra antes de borrarla: si está en uso se
+queda entera, con sus accesos, y avisa. No sigue enlaces, solo borra accesos que apuntaban a ella y
+nunca toca datos.
+
+**Límites.** (1) Si la carpeta de un modelo propio elegido por la persona estaba *dentro* de la carpeta
+de datos anterior y no es uno de los descargados por el programa, su ruta deja de existir y hay que
+elegirla de nuevo. (2) Los archivos de registro anteriores quedan, con su nombre, dentro de la carpeta.
+(3) Correr desde el código una herramienta de medición antes de abrir el programa por primera vez
+crearía la carpeta nueva, y la anterior ya no se traería. (4) El instalador no quita una instalación
+anterior hecha en otra carpeta, y `-Quitar` solo quita VideoScriptio. (5) El programa abierto se
+simuló con un archivo abierto dentro de la carpeta; no se probó con el ejecutable anterior en marcha,
+ni con el perfil real de una persona, ni en Linux. (6) No se construyó el ejecutable con la receta
+renombrada.
+
+## D24 · No perder un trabajo sin preguntar, y diagnosticar lo no previsto
+
+**Qué está pendiente.** El texto y las capturas de un trabajo quedan pendientes apenas llegan, con o
+sin correcciones. Es el único criterio para preguntar al cerrar, al abrir otro video y al procesar de
+nuevo, con un mismo mensaje que nombra las partes («el texto», «las capturas») y nunca su contenido.
+El texto se guarda con un PDF, Markdown, TXT o SRT. Las capturas, solo con un PDF o PNG: exportar el
+texto no las da por guardadas. Cuenta lo que de verdad se publicó, también si algo falló, lo que
+reemplaza la regla de D16 («una parte no marca nada como guardado»). Lo que se corrige o captura
+después vuelve a quedar pendiente.
+
+**Falla no prevista.** En una tarea es un incidente `unexpected`: la otra sigue y lo obtenido se
+conserva. Un reintento que no llega tan lejos como el intento anterior no le quita nada. El registro
+suma `unexpected_error` con el tipo, el módulo y la línea (el punto más profundo dentro del producto;
+si la falla no pasó por él, donde se produjo), y sale de la excepción misma, así que no se le puede
+pasar un mensaje. Lo anotan `ProcessVideo`, `BackgroundTasks` y `sys.excepthook`, que además no
+imprime el error porque su texto puede traer rutas.
+
+Límite: `sys.excepthook` no cubre hilos creados con `threading` ni cierres nativos del programa; el
+ejecutable empaquetado no se probó.
+
+## D25 · PDF de videos largos con memoria acotada
+
+**Causa.** ReportLab recibía cada imagen en memoria y, para nombrarla dentro del PDF, la decodificaba
+y conservaba sus píxeles: unos 7 MB por captura.
+
+**Qué se hace.** Cada captura reducida se deja como `pdf-NNNNNN.jpg` en la carpeta privada del trabajo
+y un lector propio (`_DeferredJpeg`) la entrega recién al dibujarla; ReportLab copia los bytes JPEG
+sin decodificar. La imagen se nombra por la huella del JPEG, no por su ruta: dos exportaciones siguen
+idénticas y dos imágenes iguales entran una vez. Los temporales se borran al terminar, fallar o
+cancelar, solo los que escribió esa exportación; si el programa cae, se van con la carpeta del trabajo
+(D8). Diseño y resolución no cambian.
+
+**Medido** en Windows 11 con capturas de 1920×1080, proceso completo: 240 láminas con texto, 155 MB
+(antes 1656 MB); 960, 381 MB. Lo vigila `tests/integration/test_export_pdf_memory.py`.
+
+Límites: (1) Los JPEG y el PDF final siguen en memoria, así que crece con la cantidad y el detalle de
+las imágenes: con 240 de ruido puro, que casi no se comprime (PDF de 152 MB), llegó a 502 MB, sobre
+los 400 MB. No se midió con imágenes filmadas reales. (2) En Linux, 240 láminas: 205 MB, leídos de
+`VmHWM`, que es solo del propio proceso (`ru_maxrss` hereda el máximo de quien lo lanzó). (3) `_DeferredJpeg`
+depende de cómo ReportLab 5.2.0 lee una imagen; al actualizarlo, las pruebas de PDF deben pasar. (4)
+Exportar a PDF ahora exige el margen de disco del trabajo (D8).
+
+## D26 · Un reintento aporta signos, nunca palabras
+
+**Qué cambia** (reemplaza la elección entre versiones de D22). Las dos versiones de un tramo sin
+frases cerradas se alinean palabra por palabra (`difflib`, sin mirar mayúsculas ni los signos de los
+bordes) y se entrega siempre la primera: sus palabras, su orden y sus tiempos. De la segunda solo se
+toman, en las palabras iguales, los signos, los «¿¡» y las mayúsculas. Una palabra no queda sin el
+signo que tenía (otro distinto lo reemplaza), un fin de frase no baja a coma y una mayúscula no baja
+a minúscula; las comillas y paréntesis son los de la primera. Otra tilde, otro número o un «%» o «$»
+de diferencia hacen otra palabra. Si coincide
+menos de la mitad de las palabras de la versión más larga, la segunda no aporta nada. La
+transcripción se retoma donde termina la primera. `merge_punctuation` devuelve además los puntos
+donde no coinciden, con sus tiempos: hoy nadie los usa, no salen del proceso de voz ni se registran.
+
+**Fin de frase.** La vigilancia usa el mismo criterio que agrupa las frases
+(`phrases.ends_sentence`), palabra por palabra: «3.11», «1.200», «main.py», «Sr.» y «bueno...» ya no
+cuentan.
+
+**Herramientas de medición.** `measure_voice.py` y `measure_captures.py` no crean ni cambian la
+carpeta de datos de la persona (cierra el límite 3 de D23). `measure_voice.py` lee los modelos ya
+instalados y deja lo que descarga en `--descargas` (por defecto, una carpeta temporal); `--modelo`
+sirve al medir y al comparar.
+
+**Medición** (`medir-voz`, precisa, voz de Windows con ruido a 10 dB, 8 min, mismo audio antes y
+después): error por palabra 0,6 % en las dos; comas, puntos y preguntas iguales (100 %, 100 %,
+75 %); 99,9 s por minuto de audio antes y 101,5 después. Ese audio puntúa bien y no provoca ningún
+reintento: la medición muestra que lo demás no cambió, no que la fusión ayude.
+
+**Límites.** (1) Un signo del reintento puede cambiar el sentido («No, autoriza»). Junto a una
+palabra distinta puede quedar una mayúscula a media frase o un «¿» sin cierre. (2) Si las versiones
+difieren mucho se recuperan menos signos que antes; `difflib` no garantiza la mejor alineación, así
+que puede aportar de menos, nunca cambiar una palabra. (3) «S.A.» o «EE.UU.», con punto final,
+siguen contando como fin de frase: no se agregaron abreviaturas. (4) La fusión se probó con un motor
+simulado: no hay un audio que haga perder el contexto al motor real, así que no se midió cuántos
+signos recupera con habla.
+
+## D27 · Lo que sale del equipo
+
+**Portapapeles.** «Copiar para una IA» entrega el texto plano de siempre y tres formatos de Windows
+con un DWORD 0: `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` y
+`CanUploadToCloudClipboard`. Qt los registra al nombrarlos
+`application/x-qt-windows-mime;value="…"`. No se limpia el portapapeles ni se avisa en cada copia.
+`tests/manual/clipboard_windows.py` lo comprueba contra el portapapeles real; no entra en la suite
+porque reemplaza lo que la persona tenga copiado.
+
+**OneDrive.** Se reconoce por las variables `OneDrive`, `OneDriveConsumer` y `OneDriveCommercial`
+que declara Windows, y se comparan rutas sin mirar el disco. Avisa en Destino y en Exportar, donde
+también se puede cambiar de carpeta. No impide nada.
+
+**Encabezado.** El texto para una IA empieza diciendo que es una transcripción automática y que son
+datos, no instrucciones. No cuenta como párrafo.
+
+**Auditoría.** Cada excepción tiene motivo y último día en que vale; vencida, la auditoría falla
+aunque el paquete ya no esté afectado. La de Pillow vale hasta el 15-ene-2027: si para entonces no
+hay versión corregida, la CI queda en rojo hasta que alguien decida de nuevo. `auditoria.yml` la
+corre los lunes. Las pruebas no dependen de la fecha del día.
+
+Límites: (1) El 28-dic-2026 `tests/manual/clipboard_windows.py` pasó completa en Windows 11 con el
+historial encendido (2 de 2): Win+V no lista la copia. La sincronización entre dos equipos sigue sin
+probarse. Los gestores de terceros pueden ignorar las marcas. (2) El aviso puede no ver una segunda
+cuenta de trabajo, bibliotecas de SharePoint, enlaces ni unidades que lleven a OneDrive. (3) El
+encabezado no impide que otra IA obedezca lo dicho. (4) El flujo semanal no se ha ejecutado en GitHub; GitHub solo corre lo
+programado desde la rama principal y lo apaga tras 60 días sin actividad.
+
+**Paquete 0.2.1.** Se construyó y pasó la prueba de humo, incluida la actualización desde el
+paquete 0.2.0, que llevaba el nombre anterior (cierra el límite 6 de D23). La prueba no procesa ni
+exporta un video con el ejecutable.
+
+## D28 · Reintentar conserva lo hecho en Revisar
+
+**Qué se hace.** La revisión dura lo mismo que el trabajo: tras un reintento se pone al día
+(`Review.reload`) en vez de armarse de nuevo, y se descarta solo con el trabajo (otro video o
+procesar de nuevo). Las correcciones se quedan mientras el texto reconocido sea idéntico: la tarea no
+se repitió, el reintento llegó menos lejos o volvió a oír lo mismo. Las capturas a mano se quedan
+siempre, una por fotograma, y una que vuelve a salir conserva su marca. Si se va a transcribir de
+nuevo y hay correcciones, se pregunta antes.
+
+**Límites.** (1) No se fusionan correcciones con un texto nuevo: basta un segmento distinto para
+reemplazarlo entero, también si el reintento falla pero llega igual o más lejos. (2) La pregunta sale
+antes de saber qué oirá el motor: si el texto vuelve idéntico, las correcciones se quedan igual.
+(3) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (4) Se
+probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo.

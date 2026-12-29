@@ -2,8 +2,8 @@ import wave
 
 import numpy as np
 
-from thundercup.domain.segments import RawSegment, Segment, clean_text, normalize
-from thundercup.infrastructure.transcription.worker import RATE, read_chunks
+from videoscriptio.domain.segments import RawSegment, Segment, clean_text, normalize
+from videoscriptio.infrastructure.transcription.worker import RATE, read_chunks
 
 
 def test_normalizes_what_the_engine_returns():

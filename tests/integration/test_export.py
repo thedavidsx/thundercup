@@ -9,17 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from thundercup.application.exports.document import ExportFormat, ExportOptions
-from thundercup.application.exports.export_document import ExportDocumentUseCase, ExportFailedError
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.domain.captures import Capture, CaptureOrigin
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.segments import Segment
-from thundercup.infrastructure.exporters.images import PngExporter
-from thundercup.infrastructure.exporters.markdown import MarkdownExporter, escape
-from thundercup.infrastructure.exporters.text import SrtExporter, TxtExporter, parse_srt
-from thundercup.infrastructure.filesystem.output_folder import DestinationFolder
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.application.exports.document import ExportFormat, ExportOptions
+from videoscriptio.application.exports.export_document import (
+    ExportDocumentUseCase,
+    ExportFailedError,
+)
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.domain.captures import Capture, CaptureOrigin
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.segments import Segment
+from videoscriptio.infrastructure.exporters.images import PngExporter
+from videoscriptio.infrastructure.exporters.markdown import MarkdownExporter, escape
+from videoscriptio.infrastructure.exporters.text import SrtExporter, TxtExporter, parse_srt
+from videoscriptio.infrastructure.filesystem.output_folder import DestinationFolder
+from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"datos"
 ALL = frozenset({ExportFormat.TXT, ExportFormat.SRT, ExportFormat.MARKDOWN, ExportFormat.PNG})
@@ -83,7 +86,7 @@ def test_the_manifest_has_relative_paths_size_and_hash_and_no_private_paths(tmp_
         assert (entry.size, entry.sha256) == (len(data), hashlib.sha256(data).hexdigest())
     private = (str(tmp_path), str(tmp_path).replace("\\", "/"), "trabajos")
     assert not [p for p in private if p in repr(result.manifest) or p in repr(result)]
-    assert not [f for f in case[3].iterdir() if f.name.startswith(".thundercup-")]
+    assert not [f for f in case[3].iterdir() if f.name.startswith(".videoscriptio-")]
 
 
 def test_srt_is_read_back_and_always_has_times_even_with_times_off(tmp_path):
@@ -231,7 +234,7 @@ class Failing:
 
 def test_a_failing_format_leaves_the_others_and_the_result_says_so(tmp_path):
     case = make_case(tmp_path)
-    broken = Failing(ExportFormat.TXT, ThunderCupError(ErrorCode.EXPORT_INVALID))
+    broken = Failing(ExportFormat.TXT, VideoScriptioError(ErrorCode.EXPORT_INVALID))
     result = run(make_use_case(**{ExportFormat.TXT: broken}), case)
     assert result.partial
     assert [(f.format, f.code) for f in result.failed] == [
@@ -254,7 +257,7 @@ def test_if_images_fail_markdown_does_not_link_missing_images(tmp_path):
 
 def test_if_every_format_fails_nothing_is_left(tmp_path):
     case = make_case(tmp_path)
-    error = ThunderCupError(ErrorCode.EXPORT_INVALID)
+    error = VideoScriptioError(ErrorCode.EXPORT_INVALID)
     use_case = make_use_case(**{f: Failing(f, error) for f in ExportFormat})
     with pytest.raises(ExportFailedError) as raised:
         run(use_case, case)
@@ -269,17 +272,17 @@ def test_missing_permission_to_write_is_reported_and_leaves_nothing(tmp_path, mo
         raise PermissionError(errno.EACCES, "denegado")
 
     monkeypatch.setattr("tempfile.mkdtemp", denied)
-    with pytest.raises(ThunderCupError) as error:
+    with pytest.raises(VideoScriptioError) as error:
         run(make_use_case(), case)
     assert error.value.code is ErrorCode.DESTINATION_NOT_WRITABLE
     assert list(case[3].iterdir()) == []
 
 
 def test_a_missing_destination_is_created_so_the_first_export_works(tmp_path):
-    """T08: `Documentos\\ThunderCup` no existe en un equipo nuevo."""
+    """T08: `Documentos\\VideoScriptio` no existe en un equipo nuevo."""
     case = make_case(tmp_path)
     shutil.rmtree(case[3])
-    nested = tmp_path / "Documentos" / "ThunderCup"  # tampoco existe «Documentos»
+    nested = tmp_path / "Documentos" / "VideoScriptio"  # tampoco existe «Documentos»
     workspace, segments, captures, _ = case
     options = ExportOptions(ALL, True)
     result = make_use_case().execute("Clase", segments, captures, options, str(nested), workspace)
@@ -289,8 +292,8 @@ def test_a_missing_destination_is_created_so_the_first_export_works(tmp_path):
 
 def test_a_destination_created_for_a_failed_export_is_removed_again(tmp_path):
     case = make_case(tmp_path)
-    nested = tmp_path / "nuevo" / "ThunderCup"
-    error = ThunderCupError(ErrorCode.EXPORT_INVALID)
+    nested = tmp_path / "nuevo" / "VideoScriptio"
+    error = VideoScriptioError(ErrorCode.EXPORT_INVALID)
     use_case = make_use_case(**{f: Failing(f, error) for f in ExportFormat})
     workspace, segments, captures, _ = case
     with pytest.raises(ExportFailedError):
@@ -300,7 +303,7 @@ def test_a_destination_created_for_a_failed_export_is_removed_again(tmp_path):
 
 def test_a_destination_that_already_existed_is_never_removed(tmp_path):
     case = make_case(tmp_path)
-    error = ThunderCupError(ErrorCode.EXPORT_INVALID)
+    error = VideoScriptioError(ErrorCode.EXPORT_INVALID)
     with pytest.raises(ExportFailedError):
         run(make_use_case(**{f: Failing(f, error) for f in ExportFormat}), case)
     assert case[3].is_dir()
@@ -312,7 +315,7 @@ def test_a_destination_that_is_a_file_or_not_absolute_is_not_writable(tmp_path):
     taken = tmp_path / "archivo"
     taken.write_text("mío")
     for destination in (taken, taken / "dentro", Path("relativa")):
-        with pytest.raises(ThunderCupError) as error:
+        with pytest.raises(VideoScriptioError) as error:
             make_use_case().execute(
                 "Clase", segments, captures, ExportOptions(ALL), str(destination), workspace
             )
@@ -390,7 +393,7 @@ def test_cancelling_between_images_publishes_nothing_and_leaves_no_temporary(tmp
     case = make_case(tmp_path)
     workspace, segments, captures, destination = case
     cancellation = CancellationSource()
-    with pytest.raises(ThunderCupError) as error:
+    with pytest.raises(VideoScriptioError) as error:
         make_use_case().execute(
             "Clase", segments, captures, ExportOptions(ALL), str(destination),
             CancelsOnFirstImage(workspace, cancellation), cancellation,
@@ -405,7 +408,7 @@ def test_cancelling_before_starting_publishes_nothing(tmp_path):
     cancellation = CancellationSource()
     cancellation.request()
     options = ExportOptions(ALL)
-    with pytest.raises(ThunderCupError) as error:
+    with pytest.raises(VideoScriptioError) as error:
         make_use_case().execute(
             "Clase", segments, captures, options, str(destination), workspace, cancellation
         )
@@ -443,7 +446,7 @@ def test_the_journal_has_only_opaque_events_codes_and_times(tmp_path):
 def test_the_journal_records_why_nothing_was_saved(tmp_path):
     case = make_case(tmp_path)
     journal = Journal()
-    error = ThunderCupError(ErrorCode.EXPORT_INVALID)
+    error = VideoScriptioError(ErrorCode.EXPORT_INVALID)
     use_case = make_use_case(journal, **{f: Failing(f, error) for f in ExportFormat})
     with pytest.raises(ExportFailedError):
         run(use_case, case)

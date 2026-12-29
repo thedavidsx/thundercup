@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from thundercup.domain.phrases import MAX_CHARS, PAUSE_MS, RawWord, ends_sentence, group_phrases
+from videoscriptio.domain.phrases import MAX_CHARS, PAUSE_MS, RawWord, ends_sentence, group_phrases
 
 
 def speak(

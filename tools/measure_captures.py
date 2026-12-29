@@ -1,6 +1,9 @@
 """Mide un método de captura sobre un video y lo compara con tiempos conocidos.
 
 uv run python tools/measure_captures.py VIDEO --esperado 0,10000,20000 [--metodo visual]
+
+Todo lo que necesita guardar va en una carpeta temporal: nunca crea ni cambia la carpeta de datos de
+la persona.
 """
 
 from __future__ import annotations
@@ -9,22 +12,24 @@ import argparse
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
-from thundercup.application.ports.jobs import Progress, Stage
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.bootstrap.composition import build_use_cases
-from thundercup.bootstrap.settings import load_settings
-from thundercup.domain.options import CaptureMethod, ExtractionOptions
-from thundercup.infrastructure.filesystem.workspace import WorkspaceRoot
+from videoscriptio.application.ports.jobs import Progress, Stage
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.bootstrap.composition import build_use_cases
+from videoscriptio.bootstrap.settings import load_settings
+from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
 
 
 def peak_memory_mb() -> int:
-    """Memoria máxima de este proceso (no la de FFmpeg), en MB. `resource` no existe en Windows."""
+    """Memoria máxima de este proceso (no la de FFmpeg), en MB."""
     if sys.platform != "win32":
-        import resource
-
-        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024  # Linux: en KB
+        # `VmHWM` es solo de este proceso; `ru_maxrss` hereda el máximo del que lo lanzó.
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1]) // 1024  # viene en KB
+        return 0
 
     import ctypes
     from ctypes import wintypes
@@ -81,19 +86,23 @@ def main() -> None:
     parser.add_argument("--intervalo", default=15_000, type=int)
     parser.add_argument("--tolerancia", default=1000, type=int)
     options = parser.parse_args()
-    use_cases = build_use_cases(load_settings())
-    media = use_cases.open_video.execute(str(options.video.resolve()))
     clock = Clock()
     with tempfile.TemporaryDirectory() as folder:
-        result = use_cases.process_video.execute(
-            media,
-            ExtractionOptions(
-                transcribe=False, method=options.metodo, interval_ms=options.intervalo
-            ),
-            WorkspaceRoot(Path(folder)).create(),
-            clock,
-            CancellationSource(),
-        )
+        use_cases = build_use_cases(replace(load_settings(), data_dir=Path(folder)))
+        media = use_cases.open_video.execute(str(options.video.resolve()))
+        workspace = use_cases.workspaces.create()
+        try:
+            result = use_cases.process_video.execute(
+                media,
+                ExtractionOptions(
+                    transcribe=False, method=options.metodo, interval_ms=options.intervalo
+                ),
+                workspace,
+                clock,
+                CancellationSource(),
+            )
+        finally:
+            workspace.discard()  # suelta su candado antes de borrar la carpeta temporal
     found = [capture.time_ms for capture in result.captures]
     expected = [int(text) for text in options.esperado.split(",") if text]
     missed = [e for e in expected if not any(0 <= f - e <= options.tolerancia for f in found)]

@@ -20,15 +20,15 @@ from PySide6.QtWidgets import QApplication
 
 from tests.support.pdf_text import page_texts
 from tests.support.synthetic_model import PHRASE, build
-from thundercup.application.exports.document import ExportFormat as F
-from thundercup.application.ports.transcription import InstalledModel
-from thundercup.application.synchronization.process_video import ProcessVideo
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.domain.options import CaptureMethod
-from thundercup.domain.segments import RawSegment
-from thundercup.infrastructure.logging.events import log_to_file
-from thundercup.presentation.viewmodels.export import ExportState
+from videoscriptio.application.exports.document import ExportFormat as F
+from videoscriptio.application.ports.transcription import InstalledModel
+from videoscriptio.application.synchronization.process_video import ProcessVideo
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.options import CaptureMethod
+from videoscriptio.domain.segments import RawSegment
+from videoscriptio.infrastructure.logging.events import log_to_file
+from videoscriptio.presentation.viewmodels.export import ExportState
 
 pytestmark = pytest.mark.media
 VOICE = Path(__file__).parents[1] / "resources" / "voz.ogg"
@@ -56,7 +56,7 @@ class ScriptedVoice:
 def isolated(settings, tmp_path):
     """Datos propios y un destino que todavía no existe, como en un equipo nuevo."""
     return replace(
-        settings, data_dir=tmp_path / "datos", output_dir=tmp_path / "Documentos" / "ThunderCup"
+        settings, data_dir=tmp_path / "datos", output_dir=tmp_path / "Documentos" / "VideoScriptio"
     )
 
 
@@ -139,7 +139,7 @@ def test_end_to_end_import_process_correct_exclude_add_and_export_everything(
 ):
     use_cases = build_use_cases(isolated)
     use_cases.speech_model.use_folder(str(model))
-    log = tmp_path / "registro" / "thundercup.log"
+    log = tmp_path / "registro" / "videoscriptio.log"
     handler = log_to_file(log)
     window = open_window(qtbot, isolated, spoken_video, use_cases)
     try:
@@ -245,7 +245,7 @@ def test_end_to_end_import_process_correct_exclude_add_and_export_everything(
         assert window.stages.currentIndex() == 0
     finally:
         if handler is not None:
-            logging.getLogger("thundercup").removeHandler(handler)
+            logging.getLogger("videoscriptio").removeHandler(handler)
             handler.close()
         close(window, qtbot)
 
@@ -351,7 +351,7 @@ def test_a_partial_failure_says_what_was_saved_and_a_retry_does_not_touch_it(win
         format = F.TXT
 
         def export(self, *_args):
-            raise ThunderCupError(ErrorCode.NO_SPACE)
+            raise VideoScriptioError(ErrorCode.NO_SPACE)
 
     exporters[F.TXT] = Broken()
     page = go_export(window, qtbot)
@@ -362,7 +362,8 @@ def test_a_partial_failure_says_what_was_saved_and_a_retry_does_not_touch_it(win
     assert "Se guardó en «tres escenas ñandú»" in shown and "PDF" in shown
     assert "No se pudo guardar TXT: No hay espacio suficiente" in shown
     assert page.retry.isVisible() and page.open_folder.isVisible()
-    assert window.session.has_unsaved_changes  # solo se guardó una parte
+    # Faltó el TXT, pero el texto quedó en el PDF y las imágenes salieron: nada se perdería (D24).
+    assert not window.session.has_unsaved_changes
     assert not (first / "tres escenas ñandú.txt").exists()
     before = sorted(path.name for path in first.iterdir())
     exporters[F.TXT] = working

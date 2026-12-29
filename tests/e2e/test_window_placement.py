@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 from PySide6.QtGui import QGuiApplication
 
-from thundercup.bootstrap.composition import build_use_cases, build_window
-from thundercup.presentation.views.window_placement import FRAME_HEIGHT, Placement
+from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.presentation.views.window_placement import FRAME_HEIGHT, Placement
 
 pytestmark = pytest.mark.media
 

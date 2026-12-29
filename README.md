@@ -1,21 +1,21 @@
-<p align="center"><img src="src/thundercup/presentation/resources/logo.svg" width="110" alt=""></p>
+<p align="center"><img src="src/videoscriptio/presentation/resources/logo.svg" width="110" alt=""></p>
 
-<h1 align="center">ThunderCup</h1>
+<h1 align="center">VideoScriptio</h1>
 
 <p align="center">Convierte un video de tu computador en texto, imágenes y documentos.<br>
-Todo se procesa en tu equipo: sin cuenta y sin subir nada.</p>
+El video se procesa en tu equipo: sin cuenta, y el programa no sube nada.</p>
 
 ![Etapa Revisar: el video, su transcripción con tiempos y las capturas](docs/imagenes/revisar-claro.png)
 
 ## Para qué sirve
 
 Tienes la grabación de una reunión, una clase o un tutorial y necesitas lo que se dijo y lo que se
-mostró. ThunderCup te entrega:
+mostró. VideoScriptio te entrega:
 
 - **La transcripción**, en frases completas y con el minuto de cada una.
 - **Capturas** de los momentos en que cambia la pantalla, cada cierto tiempo o donde tú elijas.
 - **Documentos** con todo en orden: PDF, Markdown, TXT, subtítulos SRT, imágenes PNG o un ZIP.
-- **Texto listo para una IA**, en párrafos con su tiempo, para pegarlo donde quieras.
+- **Texto listo para una IA**, en párrafos con su tiempo y un encabezado que dice qué es.
 
 ## Cómo funciona
 
@@ -39,7 +39,8 @@ Trae cinco opciones de tema: según el sistema, claro, oscuro, azul noche y alto
 
 ## Instalar
 
-Por ahora se ejecuta desde el código. Está hecho y probado en Windows 11 de 64 bits. En PowerShell:
+Por ahora se ejecuta desde el código: no hay un paquete publicado. Está hecho y probado en
+Windows 11 de 64 bits. En PowerShell:
 
 ```powershell
 winget install Git.Git
@@ -50,39 +51,47 @@ winget install Gyan.FFmpeg
 Cierra y vuelve a abrir PowerShell. Luego, en la carpeta donde quieras guardarlo:
 
 ```powershell
-git clone https://github.com/thedavidsx/thundercup.git
-cd thundercup
+git clone https://github.com/thedavidsx/videoscriptio.git
+cd videoscriptio
 uv sync
-uv run thundercup
+uv run videoscriptio
 ```
 
-La primera vez que transcribas, ThunderCup te ofrece bajar un modelo de voz. Es lo único que usa
+La primera vez que transcribas, VideoScriptio te ofrece bajar un modelo de voz. Es lo único que usa
 internet, y solo si aceptas:
 
 | Modelo | Descarga | Memoria medida | Tiempo por minuto de audio |
 |---|---|---|---|
-| **Precisa** (recomendado) | 1,6 GB | 1,9 GB | 55 a 85 s |
+| **Precisa** (recomendado) | 1,6 GB | 1,9 GB | 55 a 102 s |
 | **Liviana** | 486 MB | 0,9 GB | unos 22 s |
 
-Los tiempos son de un notebook, solo con el procesador y 4 hilos. Una hora de video con el modelo
-preciso tarda entre una hora y una hora y media.
+Los tiempos son de un notebook, solo con el procesador y 4 hilos, medidos en distintos días. Una
+hora de video con el modelo preciso tarda entre una hora y una hora y tres cuartos.
 
 La [guía de uso](docs/guia_de_uso.md) explica cada opción y qué hacer si algo falla.
 
 ## Privacidad
 
-- Tus videos, textos e imágenes no salen del equipo. No hay cuenta, estadísticas ni telemetría.
+- El programa no envía tus videos, textos ni imágenes. No hay cuenta, estadísticas ni telemetría.
+- **Lo que exportas puede salir del equipo** si la carpeta de destino se sincroniza; Documentos
+  puede estar dentro de OneDrive. VideoScriptio avisa cuando reconoce que la carpeta está en
+  OneDrive, sin impedirlo. No reconoce otros servicios.
+- **Copiar para una IA** le pide a Windows que no guarde la copia en el historial del portapapeles
+  ni la sincronice. Lo que pegues en otro programa o sitio queda sujeto a las reglas de ese lugar.
 - Cada descarga de modelo pide permiso y se verifica antes de usarla.
 - El registro guarda etapas, tiempos y códigos de error. Nunca el texto ni las rutas de tus archivos.
 - Los videos se tratan como datos sin confianza. Los controles están en
-  [seguridad](docs/seguridad.md).
+  [seguridad](docs/seguridad.md). Para informar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
 
-## Qué no hace
+## Límites conocidos
 
 - No graba, no resume, no traduce y no distingue quién habla.
-- La transcripción se equivoca, sobre todo con ruido, voces superpuestas o nombres propios. Revísala
-  antes de usarla.
-- La mejora de puntuación del modelo preciso funciona en español, inglés y portugués.
+- La transcripción se equivoca, sobre todo con ruido, voces superpuestas o nombres propios, y puede
+  descartar sin aviso frases muy repetitivas. Revísala antes de usarla.
+- La mejora de puntuación del modelo preciso solo se aplica en español, inglés y portugués.
+- No guarda proyectos: lo que no exportes se pierde al cerrar.
+
+La lista completa está en la [guía de uso](docs/guia_de_uso.md#límites-conocidos).
 
 ## Desarrollo
 
@@ -95,11 +104,11 @@ uv run pre-commit install               # comprobaciones rápidas en cada commit
 Revisa estilo, tipos, arquitectura, seguridad y pruebas. Las pruebas fabrican sus propios videos: no
 hay material de personas en el repositorio.
 
-ThunderCup busca FFmpeg en `THUNDERCUP_FFMPEG_DIR` (carpeta absoluta), en la carpeta `bin` junto al
-ejecutable y en el `PATH`, en ese orden.
+VideoScriptio busca FFmpeg en `VIDEOSCRIPTIO_FFMPEG_DIR` (carpeta absoluta), en la carpeta `bin`
+junto al ejecutable y en el `PATH`, en ese orden.
 
 ```
-src/thundercup/
+src/videoscriptio/
   domain/          reglas puras: tiempo, frases, puntuación, capturas
   application/     casos de uso y puertos
   infrastructure/  FFmpeg, voz, imágenes, exportadores, archivos y seguridad

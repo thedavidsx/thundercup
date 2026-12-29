@@ -8,11 +8,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from thundercup.application.ports.transcription import InstalledModel, TranscriptionRequest
-from thundercup.application.synchronization.cancellation import CancellationSource
-from thundercup.domain.errors import ErrorCode, ThunderCupError
-from thundercup.infrastructure.media.process import ProcessRunner
-from thundercup.infrastructure.transcription.whisper import WhisperTranscriber
+from videoscriptio.application.ports.transcription import InstalledModel, TranscriptionRequest
+from videoscriptio.application.synchronization.cancellation import CancellationSource
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.infrastructure.transcription.whisper import WhisperTranscriber
 
 SCRIPT = Path(__file__).parents[1] / "support" / "slow_voice.py"
 MINUTES = 12
@@ -37,7 +37,7 @@ def test_cancelling_while_the_voice_process_retries_dry_stretches_is_immediate(t
 
     transcriber = WhisperTranscriber([sys.executable, "-I", str(SCRIPT)], ProcessRunner(), 2, 600)
     began = time.monotonic()
-    with pytest.raises(ThunderCupError) as caught:
+    with pytest.raises(VideoScriptioError) as caught:
         transcriber.transcribe(
             str(audio),
             InstalledModel("m", str(tmp_path), "precise"),

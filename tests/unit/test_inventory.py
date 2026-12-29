@@ -28,7 +28,7 @@ def distributed_packages() -> dict[str, str]:
     packages: dict[str, list[dict]] = {}
     for package in lock["package"]:
         packages.setdefault(normalize(package["name"]), []).append(package)
-    pending, found = ["thundercup"], {}
+    pending, found = ["videoscriptio"], {}
     while pending:
         name = pending.pop()
         if name in found:
@@ -43,7 +43,7 @@ def distributed_packages() -> dict[str, str]:
             marker = dependency.get("marker")
             if marker is None or Marker(marker).evaluate({**WINDOWS, "extra": ""}):
                 pending.append(normalize(dependency["name"]))
-    found.pop("thundercup")
+    found.pop("videoscriptio")
     return found
 
 
@@ -90,15 +90,15 @@ def test_the_inventory_covers_what_is_not_a_python_package():
 
 
 def test_the_product_version_is_the_same_everywhere():
-    import thundercup
+    import videoscriptio
 
     version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
     lock = tomllib.loads((ROOT / "uv.lock").read_text("utf-8"))["package"]
-    locked = next(package["version"] for package in lock if package["name"] == "thundercup")
-    assert thundercup.__version__ == version == locked
-    assert f"ThunderCup {version}" in INVENTORY.read_text("utf-8")
+    locked = next(package["version"] for package in lock if package["name"] == "videoscriptio")
+    assert videoscriptio.__version__ == version == locked
+    assert f"VideoScriptio {version}" in INVENTORY.read_text("utf-8")
     assert f"versión {version}" in (ROOT / "docs" / "guia_de_uso.md").read_text("utf-8")
-    assert load_tool("build").zip_path().name == f"ThunderCup-{version}-win64.zip"
+    assert load_tool("build").zip_path().name == f"VideoScriptio-{version}-win64.zip"
 
 
 def test_every_accepted_audit_finding_is_explained_in_the_inventory():
@@ -106,3 +106,4 @@ def test_every_accepted_audit_finding_is_explained_in_the_inventory():
     text = INVENTORY.read_text("utf-8")
     assert accepted, "si ya no hay hallazgos aceptados, quita esta comprobación"
     assert all(identifier in text for identifier in accepted)
+    assert all(finding.expires.isoformat() in text for finding in accepted.values())
