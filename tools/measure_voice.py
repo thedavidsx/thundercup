@@ -14,6 +14,11 @@ El audio de las mediciones es sintético (voz de Windows leyendo `tools/medicion
 o de licencia libre: nunca un video de una persona. Con `--descargar` baja el modelo que falte con
 el instalador del producto, con su origen fijo y sus huellas; sin ese permiso no usa la red.
 
+`--modelo` usa el modelo preciso de una carpeta propia, al medir y al comparar.
+
+La carpeta de datos de la persona solo se lee, para aprovechar los modelos ya instalados: nunca se
+crea ni se cambia. Lo que se descarga queda en `--descargas` (por defecto, una carpeta temporal).
+
 `--comparar` es para que cada persona mire sus propios resultados, sin referencia: transcribe un
 tramo de hasta 3 minutos de su video con el modelo preciso y deja en `--salida` un
 `comparacion.txt` legible con el texto de cada ajuste. El tramo se extrae a una carpeta temporal
@@ -55,6 +60,8 @@ from videoscriptio.infrastructure.transcription.download import HttpsDownloader
 from videoscriptio.infrastructure.transcription.models import MODELS, LocalSpeechModels, recognize
 
 REFERENCE = Path(__file__).parent / "medicion" / "referencia_es.txt"
+# Lo que se descargue para medir va aquí, nunca en la carpeta de datos de la persona.
+DOWNLOADS = Path(tempfile.gettempdir()) / "videoscriptio-medicion"
 RATE = 16_000
 SETTINGS = {
     "actual": {"style": False, "continuity": False},
@@ -433,27 +440,33 @@ def run_worker(
 # --- modelos
 
 
-def available_models(
-    settings: Settings, keys: list[str], download: bool
-) -> dict[str, tuple[str, str]]:
-    """key -> (nombre, carpeta). Descarga con el instalador del producto solo si se permitió."""
-    preferences = JsonPreferences(settings.data_dir / "preferencias.json")
-    models = LocalSpeechModels(
-        settings.data_dir / "modelos", MODELS, preferences, HttpsDownloader()
+def _speech_models(data_dir: Path) -> ManageSpeechModel:
+    preferences = JsonPreferences(data_dir / "preferencias.json")
+    return ManageSpeechModel(
+        LocalSpeechModels(data_dir / "modelos", MODELS, preferences, HttpsDownloader())
     )
-    manage = ManageSpeechModel(models)
+
+
+def available_models(
+    settings: Settings, keys: list[str], download: bool, downloads: Path = DOWNLOADS
+) -> dict[str, tuple[str, str]]:
+    """key -> (nombre, carpeta). Descarga con el instalador del producto solo si se permitió.
+
+    Los modelos de la persona solo se leen; lo que se baje queda en `downloads`.
+    """
+    person, own = _speech_models(settings.data_dir), _speech_models(downloads)
     found: dict[str, tuple[str, str]] = {}
     for key in keys:
-        offer = next((o for o in manage.offers() if o.key == key), None)
-        if offer is None:
+        offers = [o for manage in (person, own) for o in manage.offers() if o.key == key]
+        if not offers:
             print(f"No existe el modelo «{key}».")
             continue
+        offer = next((o for o in offers if o.installed), offers[-1])
         if not offer.installed:
             if not download:
                 megabytes = offer.size_bytes // 1_000_000
                 print(f"{offer.name} no está instalado; --descargar lo baja ({megabytes} MB).")
                 continue
-            previous = preferences.get("speech_model_choice")
             print(f"Descargando {offer.name} desde {offer.origin} ...", flush=True)
             last = [-1]
 
@@ -463,15 +476,13 @@ def available_models(
                     print(f"  {last[0] * 10} %", flush=True)
 
             try:
-                manage.install(
+                own.install(
                     key, consented=True, on_progress=progress, cancellation=CancellationSource()
                 )
             except Exception as error:
                 reason = getattr(error, "code", type(error).__name__)
                 print(f"  no se pudo instalar {offer.name}: {reason}")
                 continue
-            finally:
-                preferences.set("speech_model_choice", previous)  # no cambia el modelo en uso
         found[key] = (offer.name, offer.location)
     return found
 
@@ -607,6 +618,13 @@ def main() -> None:
     parser.add_argument(
         "--modelo", type=Path, metavar="CARPETA", help="carpeta del modelo preciso, si es propia"
     )
+    parser.add_argument(
+        "--descargas",
+        type=Path,
+        default=DOWNLOADS,
+        metavar="CARPETA",
+        help="dónde dejar lo que --descargar baje (por defecto, una carpeta temporal)",
+    )
     options = parser.parse_args()
     if options.voces:
         list_voices()
@@ -615,6 +633,13 @@ def main() -> None:
     if options.comparar:
         compare_main(parser, settings, options)
         return
+    keys = options.modelos.split(",")
+    given_model: dict[str, tuple[str, str]] = {}
+    if options.modelo:  # se comprueba antes de sintetizar: es lo que más tarda en fallar
+        if "precise" not in keys:
+            parser.error("--modelo es la carpeta del modelo preciso: --modelos debe traer precise")
+        given_model["precise"] = precise_model(settings, options.modelo, False)
+        keys.remove("precise")
     work = options.sintetizar or Path(tempfile.mkdtemp(prefix="videoscriptio-voz-"))
     if options.sintetizar:
         audio, reference = synthesize(work, settings)
@@ -632,7 +657,7 @@ def main() -> None:
         minutes = wav.getnframes() / wav.getframerate() / 60
     reference_text = reference.read_text("utf-8")
     expected = tokenize(reference_text)
-    models = available_models(settings, options.modelos.split(","), options.descargar)
+    models = given_model | available_models(settings, keys, options.descargar, options.descargas)
     names = [name for name in options.ajustes.split(",") if name in SETTINGS]
     language = None if options.idioma == "auto" else options.idioma
     start_s, length_s = parse_fragment(options.fragmento or "120:25")
@@ -701,7 +726,9 @@ def main() -> None:
     print(f"RAM de esta herramienta: {peak_memory_mb()} MB")
 
 
-def precise_model(settings: Settings, folder: Path | None, download: bool) -> tuple[str, str]:
+def precise_model(
+    settings: Settings, folder: Path | None, download: bool, downloads: Path = DOWNLOADS
+) -> tuple[str, str]:
     """(nombre, carpeta) del modelo preciso: la carpeta indicada, la elegida en la aplicación o la
     del catálogo. Una carpeta que no sea el modelo preciso se rechaza."""
     precise = next(spec for spec in MODELS if spec.key == "precise")
@@ -709,14 +736,10 @@ def precise_model(settings: Settings, folder: Path | None, download: bool) -> tu
         if recognize(folder, MODELS) is not precise:
             raise SystemExit("Esa carpeta no es el modelo preciso (large-v3 turbo).")
         return precise.name, str(folder)
-    preferences = JsonPreferences(settings.data_dir / "preferencias.json")
-    models = LocalSpeechModels(
-        settings.data_dir / "modelos", MODELS, preferences, HttpsDownloader()
-    )
-    chosen = ManageSpeechModel(models).installed()
+    chosen = _speech_models(settings.data_dir).installed()  # solo se lee
     if chosen is not None and chosen.key == "precise":
         return chosen.name, chosen.folder
-    found = available_models(settings, ["precise"], download)
+    found = available_models(settings, ["precise"], download, downloads)
     if "precise" not in found:
         raise SystemExit(
             "Hace falta el modelo preciso: instálalo desde la aplicación o usa --modelo."
@@ -733,7 +756,7 @@ def compare_main(
         parser.error("el archivo indicado no existe")
     fragment = parse_fragment(options.fragmento, MAX_COMPARE_S)
     language = None if options.idioma == "auto" else options.idioma
-    name, folder = precise_model(settings, options.modelo, options.descargar)
+    name, folder = precise_model(settings, options.modelo, options.descargar, options.descargas)
     target = compare(
         settings,
         options.comparar,

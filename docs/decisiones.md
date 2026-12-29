@@ -657,3 +657,38 @@ las imágenes: con 240 de ruido puro, que casi no se comprime (PDF de 152 MB), l
 los 400 MB. No se midió con imágenes filmadas reales. (2) No se midió en Linux. (3) `_DeferredJpeg`
 depende de cómo ReportLab 5.2.0 lee una imagen; al actualizarlo, las pruebas de PDF deben pasar. (4)
 Exportar a PDF ahora exige el margen de disco del trabajo (D8).
+
+## D26 · Un reintento aporta signos, nunca palabras
+
+**Qué cambia** (reemplaza la elección entre versiones de D22). Las dos versiones de un tramo sin
+frases cerradas se alinean palabra por palabra (`difflib`, sin mirar mayúsculas ni los signos de los
+bordes) y se entrega siempre la primera: sus palabras, su orden y sus tiempos. De la segunda solo se
+toman, en las palabras iguales, los signos, los «¿¡» y las mayúsculas. Una palabra no queda sin el
+signo que tenía (otro distinto lo reemplaza), un fin de frase no baja a coma y una mayúscula no baja
+a minúscula; las comillas y paréntesis son los de la primera. Otra tilde, otro número o un «%» o «$»
+de diferencia hacen otra palabra. Si coincide
+menos de la mitad de las palabras de la versión más larga, la segunda no aporta nada. La
+transcripción se retoma donde termina la primera. `merge_punctuation` devuelve además los puntos
+donde no coinciden, con sus tiempos: hoy nadie los usa, no salen del proceso de voz ni se registran.
+
+**Fin de frase.** La vigilancia usa el mismo criterio que agrupa las frases
+(`phrases.ends_sentence`), palabra por palabra: «3.11», «1.200», «main.py», «Sr.» y «bueno...» ya no
+cuentan.
+
+**Herramientas de medición.** `measure_voice.py` y `measure_captures.py` no crean ni cambian la
+carpeta de datos de la persona (cierra el límite 3 de D23). `measure_voice.py` lee los modelos ya
+instalados y deja lo que descarga en `--descargas` (por defecto, una carpeta temporal); `--modelo`
+sirve al medir y al comparar.
+
+**Medición** (`medir-voz`, precisa, voz de Windows con ruido a 10 dB, 8 min, mismo audio antes y
+después): error por palabra 0,6 % en las dos; comas, puntos y preguntas iguales (100 %, 100 %,
+75 %); 99,9 s por minuto de audio antes y 101,5 después. Ese audio puntúa bien y no provoca ningún
+reintento: la medición muestra que lo demás no cambió, no que la fusión ayude.
+
+**Límites.** (1) Un signo del reintento puede cambiar el sentido («No, autoriza»). Junto a una
+palabra distinta puede quedar una mayúscula a media frase o un «¿» sin cierre. (2) Si las versiones
+difieren mucho se recuperan menos signos que antes; `difflib` no garantiza la mejor alineación, así
+que puede aportar de menos, nunca cambiar una palabra. (3) «S.A.» o «EE.UU.», con punto final,
+siguen contando como fin de frase: no se agregaron abreviaturas. (4) La fusión se probó con un motor
+simulado: no hay un audio que haga perder el contexto al motor real, así que no se midió cuántos
+signos recupera con habla.

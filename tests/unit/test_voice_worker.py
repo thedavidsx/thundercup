@@ -524,6 +524,78 @@ def test_well_punctuated_speech_is_transcribed_in_one_pass():
     assert len(engine.calls) == 1
 
 
+class RetryEngine(LosingEngine):
+    """La segunda versión del tramo seco (la segunda llamada) oye otra cosa: `hear` cambia cada
+    palabra, y además corre sus tiempos."""
+
+    def __init__(self, hear, **options):
+        super().__init__(**options)
+        self.hear = hear
+
+    def transcribe(self, samples, **options):
+        segments, info = super().transcribe(samples, **options)
+        if len(self.calls) != 2:
+            return segments, info
+        return self._changed(segments), info
+
+    def _changed(self, segments):
+        position = 0
+        for heard in segments:
+            for item in heard.words:
+                item.word = self.hear(position, item.word)
+                item.start += 0.1
+                item.end += 0.1
+                position += 1
+            heard.text = "".join(item.word for item in heard.words)
+            yield heard
+
+
+def assert_original_words_and_times(heard, words):
+    assert [bare(w) for w in words] == [text for text, _s, _e in LONG]
+    spoken = [w for h in heard for w in h.words]
+    assert all(
+        abs(w.start_ms - round(start * 1000)) <= 1 and abs(w.end_ms - round(end * 1000)) <= 1
+        for w, (_t, start, end) in zip(spoken, LONG, strict=True)
+    )
+
+
+def test_a_retry_that_changes_words_only_brings_its_signs(caplog):
+    def hear(position, text):
+        return " no" + text[len(text.rstrip(".,")) :] if position % 9 == 4 else text
+
+    engine = RetryEngine(hear, lose_at=333.0)
+    heard, words = long_speech(engine)
+    assert_original_words_and_times(heard, words)  # ni una palabra ni un tiempo del reintento
+    assert longest_dry_run(words) <= 2 * SENTENCE  # y los signos vuelven donde coinciden
+    assert len(engine.calls) == 3
+    assert not caplog.records  # las diferencias no se registran
+
+
+def test_a_retry_with_a_foreign_text_brings_nothing():
+    engine = RetryEngine(lambda position, _text: f" x{position}.", lose_at=333.0)
+    heard, words = long_speech(engine)
+    assert_original_words_and_times(heard, words)
+    assert not any(w.startswith(" x") for w in words)
+    assert longest_dry_run(words) > 2 * SENTENCE  # el tramo seco queda como salió
+    assert len(engine.calls) == 3  # y lo que sigue arranca de nuevo con el ejemplo
+
+
+def test_retries_that_bring_nothing_are_spaced_out_like_useless_ones():
+    class Foreign(LosingEngine):
+        def transcribe(self, samples, **options):
+            retry = len(self.calls) % 2 == 1
+            segments, info = super().transcribe(samples, **options)
+            if not retry:
+                return segments, info
+            foreign = segment("Otra cosa. Muy distinta.", 0.0, 1.0)
+            return iter([foreign]), info
+
+    engine = Foreign(never=True)
+    _, words = long_speech(engine)
+    assert [bare(w) for w in words] == [text for text, _s, _e in LONG]
+    assert len(engine.calls) == 7  # 60, 120 y 240 s: no vuelve a empezar cada minuto
+
+
 def test_a_language_without_an_example_is_not_watched_for_punctuation():
     engine = LosingEngine(never=True)
     voice = Voice(engine, Settings("ja", 2, continuity=True, opening=True))

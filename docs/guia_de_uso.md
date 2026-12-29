@@ -78,10 +78,11 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
   - **Puntuación.** El modelo preciso copia el estilo de lo que ya escribió, así que arranca con
     un ejemplo de frases bien puntuadas (en español, inglés y portugués). Si en un video largo pasa
     más de un minuto de habla sin un solo punto, VideoScriptio vuelve a transcribir ese tramo una vez,
-    con el ejemplo, y deja la versión que puntúa mejor. En otros idiomas no hay ejemplo y el
-    modelo trabaja sin arrastrar el texto anterior. Esto puede sumar algo de tiempo, y nada de esto
-    inventa ni quita palabras. Un hablante que casi no hace pausas puede seguir saliendo con pocos
-    puntos: revisa el texto.
+    con el ejemplo, y toma de esa segunda versión solo los signos y las mayúsculas: las palabras son
+    siempre las de la primera. En otros idiomas no hay ejemplo y el modelo trabaja sin arrastrar el
+    texto anterior. Esto puede sumar algo de tiempo. Un hablante que casi no hace pausas, o un tramo
+    en que las dos versiones oyen cosas muy distintas, puede seguir saliendo con pocos puntos: revisa
+    el texto. Una coma o una mayúscula también pueden quedar mal puestas.
   - Sin modelo igual puedes sacar capturas.
 - **Capturas de pantalla**: elige el **Método**.
   - *Híbrido*: una imagen cada cierto tiempo más las que se toman cuando cambia la pantalla.

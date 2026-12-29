@@ -1,6 +1,9 @@
 """Mide un método de captura sobre un video y lo compara con tiempos conocidos.
 
 uv run python tools/measure_captures.py VIDEO --esperado 0,10000,20000 [--metodo visual]
+
+Todo lo que necesita guardar va en una carpeta temporal: nunca crea ni cambia la carpeta de datos de
+la persona.
 """
 
 from __future__ import annotations
@@ -9,6 +12,7 @@ import argparse
 import sys
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from videoscriptio.application.ports.jobs import Progress, Stage
@@ -16,7 +20,6 @@ from videoscriptio.application.synchronization.cancellation import CancellationS
 from videoscriptio.bootstrap.composition import build_use_cases
 from videoscriptio.bootstrap.settings import load_settings
 from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
-from videoscriptio.infrastructure.filesystem.workspace import WorkspaceRoot
 
 
 def peak_memory_mb() -> int:
@@ -81,19 +84,23 @@ def main() -> None:
     parser.add_argument("--intervalo", default=15_000, type=int)
     parser.add_argument("--tolerancia", default=1000, type=int)
     options = parser.parse_args()
-    use_cases = build_use_cases(load_settings())
-    media = use_cases.open_video.execute(str(options.video.resolve()))
     clock = Clock()
     with tempfile.TemporaryDirectory() as folder:
-        result = use_cases.process_video.execute(
-            media,
-            ExtractionOptions(
-                transcribe=False, method=options.metodo, interval_ms=options.intervalo
-            ),
-            WorkspaceRoot(Path(folder)).create(),
-            clock,
-            CancellationSource(),
-        )
+        use_cases = build_use_cases(replace(load_settings(), data_dir=Path(folder)))
+        media = use_cases.open_video.execute(str(options.video.resolve()))
+        workspace = use_cases.workspaces.create()
+        try:
+            result = use_cases.process_video.execute(
+                media,
+                ExtractionOptions(
+                    transcribe=False, method=options.metodo, interval_ms=options.intervalo
+                ),
+                workspace,
+                clock,
+                CancellationSource(),
+            )
+        finally:
+            workspace.discard()  # suelta su candado antes de borrar la carpeta temporal
     found = [capture.time_ms for capture in result.captures]
     expected = [int(text) for text in options.esperado.split(",") if text]
     missed = [e for e in expected if not any(0 <= f - e <= options.tolerancia for f in found)]

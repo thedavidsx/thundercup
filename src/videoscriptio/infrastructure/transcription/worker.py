@@ -17,7 +17,7 @@ import os
 import re
 import sys
 import wave
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,7 @@ from numpy.typing import NDArray
 
 from videoscriptio.domain.hallucination import ContinuityGuard, Heard, is_doubtful
 from videoscriptio.domain.phrases import RawWord
-from videoscriptio.domain.punctuation import DryRun, is_better
+from videoscriptio.domain.punctuation import DryRun, merge_punctuation, score
 from videoscriptio.domain.segments import clean_text
 from videoscriptio.domain.voice_prompt import clean_names, echoes_example, example_for, fit_prompt
 
@@ -189,10 +189,10 @@ class Voice:
         """Transcribe un tramo y entrega lo asentado, sin ecos del ejemplo ni silencios llenos.
 
         Con continuidad y ejemplo de arranque además vigila la puntuación: un tramo largo sin un
-        solo signo final se vuelve a transcribir una vez, desde su comienzo y con el ejemplo, y se
-        queda la versión que puntúa mejor. Luego se sigue con una llamada nueva, que también
-        arranca con el ejemplo. Todo ocurre dentro del proceso de voz, que se puede matar en
-        cualquier momento: cancelar no espera a ningún reintento.
+        solo signo final se vuelve a transcribir una vez, desde su comienzo y con el ejemplo, y de
+        esa segunda versión se toman solo los signos. Luego se sigue con una llamada nueva, que
+        también arranca con el ejemplo. Todo ocurre dentro del proceso de voz, que se puede matar
+        en cualquier momento: cancelar no espera a ningún reintento.
         """
         if not self._continuity:
             for segment in self._segments(samples, context=False):
@@ -201,49 +201,40 @@ class Voice:
                     out(heard)
             return
         run = DryRun() if self._opening else None
-
-        def release(heard: Heard) -> None:
-            if run is None:
-                out(heard)
-                return
-            for item in run.push(heard):
-                out(item)
-
-        def settle(heard: Heard) -> None:
-            if self._worth_keeping(heard):
-                release(heard)
-
         guard = ContinuityGuard()
+
+        def deliver(heards: Iterable[Heard]) -> None:
+            for heard in heards:
+                for item in run.push(heard) if run else (heard,):
+                    out(item)
+
+        def settle(heards: Iterable[Heard]) -> None:
+            deliver(heard for heard in heards if self._worth_keeping(heard))
+
         position = 0
         while position < len(samples):
-            resumed = False
             for segment in self._segments(samples[position:], context=True):
                 verdict = guard.push(heard_from(segment, offset_ms + position * 1000 // RATE))
-                for heard in verdict.settled:
-                    settle(heard)
+                settle(verdict.settled)
                 if verdict.redo is not None:
                     heards, resume_ms = self._listen(
                         samples, offset_ms, verdict.redo, context=False
                     )
-                    for heard in heards:
-                        release(heard)
+                    deliver(heards)
                     position = self._resume(samples, offset_ms, resume_ms, position)
-                    resumed = True
                     break
-                if run is not None and run.dry:
-                    for heard in guard.flush():
-                        settle(heard)
+                if run and run.dry:
+                    settle(guard.flush())
                     if run.dry:
-                        position = self._retry(samples, offset_ms, run, out, position)
-                        resumed = True
+                        end_ms = self._punctuate(samples, offset_ms, run, out)
+                        position = self._resume(samples, offset_ms, end_ms, position)
                         break
-            if not resumed:
+            else:
                 break
-        for heard in guard.flush():
-            settle(heard)
-        if run is not None:
+        settle(guard.flush())
+        if run:
             if run.dry:
-                self._retry(samples, offset_ms, run, out, len(samples))
+                self._punctuate(samples, offset_ms, run, out)
             for heard in run.take():
                 out(heard)
 
@@ -294,28 +285,28 @@ class Voice:
                 found.append(kept)
         return found, resume_ms
 
-    def _retry(
+    def _punctuate(
         self,
         samples: NDArray[np.float32],
         offset_ms: int,
         run: DryRun,
         out: Callable[[Heard], None],
-        position: int,
     ) -> int:
-        """Segunda versión, con contexto y con el ejemplo, de un tramo largo sin signos finales.
+        """Entrega el tramo sin signos con los que aporte una segunda versión, y dónde termina.
 
-        Se reintenta una sola vez: sea cual sea el resultado, el tramo queda entregado y la
-        transcripción sigue desde su final. Si el hablante de verdad no puntúa, el próximo tramo
-        que se mire es el doble de largo (`DryRun.retried`).
+        La segunda versión va con contexto y con el ejemplo, y se pide una sola vez. Las palabras
+        y sus tiempos son los de la primera, así que la transcripción sigue desde su final. Si el
+        hablante de verdad no puntúa, el próximo tramo que se mire es el doble de largo
+        (`DryRun.retried`).
         """
         held = run.take()
-        span = (held[0].start_ms, held[-1].end_ms)
-        again, resume_ms = self._listen(samples, offset_ms, span, context=True)
-        better = is_better(held, again)
-        run.retried(better)
-        for heard in again if better else held:
+        end_ms = held[-1].end_ms
+        again, _ = self._listen(samples, offset_ms, (held[0].start_ms, end_ms), context=True)
+        merged = merge_punctuation(held, again).heard
+        run.retried(score(merged) > score(held))
+        for heard in merged:
             out(heard)
-        return self._resume(samples, offset_ms, resume_ms if better else span[1], position)
+        return end_ms
 
     @staticmethod
     def _resume(samples: NDArray[np.float32], offset_ms: int, resume_ms: int, position: int) -> int:
