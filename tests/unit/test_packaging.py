@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -23,20 +25,55 @@ def load_tool(name: str):
 # --- Auditoría ---------------------------------------------------------------------------------
 
 
-def test_the_audit_ignores_only_findings_that_have_a_written_reason():
+def test_the_audit_ignores_only_findings_that_have_a_written_reason_and_an_expiry_date():
     audit = load_tool("audit")
     assert audit.ACCEPTED
-    for identifier, reason in audit.ACCEPTED.items():
+    for identifier, finding in audit.ACCEPTED.items():
         assert identifier.startswith("CVE-") or identifier.startswith("GHSA-")
-        assert len(reason) > 40
+        assert len(finding.reason) > 40
+        assert isinstance(finding.expires, date)
+
+
+def ignored_by(command: list[str]) -> set[str]:
+    return {part.split("=", 1)[1] for part in command if part.startswith("--ignore-vuln=")}
 
 
 def test_the_audit_command_checks_hashes_and_ignores_exactly_the_accepted_findings():
     audit = load_tool("audit")
-    command = audit.command(Path("requirements.txt"))
+    first_day = min(finding.expires for finding in audit.ACCEPTED.values())
+    command = audit.command(Path("requirements.txt"), first_day)
     assert "--require-hashes" in command
-    ignored = {part.split("=", 1)[1] for part in command if part.startswith("--ignore-vuln=")}
-    assert ignored == set(audit.ACCEPTED)
+    assert ignored_by(command) == set(audit.ACCEPTED)
+
+
+def test_an_accepted_finding_is_good_through_its_date_and_not_after():
+    audit = load_tool("audit")
+    audit.ACCEPTED = {"CVE-0000-0001": audit.Accepted("x" * 50, date(2027, 1, 15))}
+    assert audit.expired(date(2027, 1, 15)) == []
+    assert audit.expired(date(2027, 1, 16)) == ["CVE-0000-0001"]
+    assert ignored_by(audit.command(Path("r.txt"), date(2027, 1, 15))) == {"CVE-0000-0001"}
+    assert ignored_by(audit.command(Path("r.txt"), date(2027, 1, 16))) == set()
+
+
+@pytest.mark.parametrize(("expires", "code"), [(date(2000, 1, 1), 1), (date(9999, 1, 1), 0)])
+def test_an_expired_exception_makes_the_audit_fail_even_if_nothing_else_is_found(
+    monkeypatch, capsys, expires, code
+):
+    audit = load_tool("audit")
+    audit.ACCEPTED = {"CVE-0000-0001": audit.Accepted("x" * 50, expires)}
+    monkeypatch.setattr(audit, "export_requirements", lambda destination: None)
+    # pip-audit sale bien: el paquete ya no está afectado, pero la excepción sigue escrita.
+    monkeypatch.setattr(audit.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0))
+    assert audit.main() == code
+    assert ("Vencida" in capsys.readouterr().out) is bool(code)
+
+
+def test_a_finding_of_pip_audit_still_fails_the_audit(monkeypatch):
+    audit = load_tool("audit")
+    audit.ACCEPTED = {}
+    monkeypatch.setattr(audit, "export_requirements", lambda destination: None)
+    monkeypatch.setattr(audit.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=1))
+    assert audit.main() == 1
 
 
 def test_the_full_check_runs_the_shared_audit():

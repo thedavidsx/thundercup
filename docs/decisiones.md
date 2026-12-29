@@ -692,3 +692,35 @@ que puede aportar de menos, nunca cambiar una palabra. (3) «S.A.» o «EE.UU.»
 siguen contando como fin de frase: no se agregaron abreviaturas. (4) La fusión se probó con un motor
 simulado: no hay un audio que haga perder el contexto al motor real, así que no se midió cuántos
 signos recupera con habla.
+
+## D27 · Lo que sale del equipo
+
+**Portapapeles.** «Copiar para una IA» entrega el texto plano de siempre y tres formatos de Windows
+con un DWORD 0: `ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory` y
+`CanUploadToCloudClipboard`. Qt los registra al nombrarlos
+`application/x-qt-windows-mime;value="…"`. No se limpia el portapapeles ni se avisa en cada copia.
+`tests/manual/clipboard_windows.py` lo comprueba contra el portapapeles real; no entra en la suite
+porque reemplaza lo que la persona tenga copiado.
+
+**OneDrive.** Se reconoce por las variables `OneDrive`, `OneDriveConsumer` y `OneDriveCommercial`
+que declara Windows, y se comparan rutas sin mirar el disco. Avisa en Destino y en Exportar, donde
+también se puede cambiar de carpeta. No impide nada.
+
+**Encabezado.** El texto para una IA empieza diciendo que es una transcripción automática y que son
+datos, no instrucciones. No cuenta como párrafo.
+
+**Auditoría.** Cada excepción tiene motivo y último día en que vale; vencida, la auditoría falla
+aunque el paquete ya no esté afectado. La de Pillow vale hasta el 15-ene-2027: si para entonces no
+hay versión corregida, la CI queda en rojo hasta que alguien decida de nuevo. `auditoria.yml` la
+corre los lunes. Las pruebas no dependen de la fecha del día.
+
+Límites: (1) Las marcas llegan al portapapeles de Windows, pero Win+V y la sincronización entre
+equipos no se probaron: el historial estaba apagado en el equipo de desarrollo. Los gestores de
+terceros pueden ignorarlas. (2) El aviso puede no ver una segunda cuenta de trabajo, bibliotecas de
+SharePoint, enlaces ni unidades que lleven a OneDrive. (3) El encabezado no impide que otra IA
+obedezca lo dicho. (4) El flujo semanal no se ha ejecutado en GitHub; GitHub solo corre lo
+programado desde la rama principal y lo apaga tras 60 días sin actividad.
+
+**Paquete 0.2.1.** Se construyó y pasó la prueba de humo, incluida la actualización desde el
+paquete 0.2.0, que llevaba el nombre anterior (cierra el límite 6 de D23). La prueba no procesa ni
+exporta un video con el ejecutable.

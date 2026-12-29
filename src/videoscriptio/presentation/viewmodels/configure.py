@@ -28,6 +28,10 @@ METHOD_HELP = {
     CaptureMethod.INTERVAL: "Toma una imagen cada cierto tiempo, desde el inicio.",
     CaptureMethod.MANUAL: "Eliges cada imagen al revisar el video.",
 }
+ONEDRIVE_WARNING = (
+    "Esta carpeta está dentro de OneDrive: lo que guardes aquí puede sincronizarse "
+    "fuera de este equipo."
+)
 
 
 class ConfigureViewModel(QObject):
@@ -39,10 +43,12 @@ class ConfigureViewModel(QObject):
         model: SpeechModelViewModel,
         default_output_dir: Path,
         memory: FolderMemory,
+        synced_folders: tuple[Path, ...] = (),
     ) -> None:
         super().__init__()
         self._session = session
         self._memory = memory
+        self._synced_folders = synced_folders
         self.model = model
         model.changed.connect(self.changed)
         self.options = ExtractionOptions()
@@ -62,6 +68,12 @@ class ConfigureViewModel(QObject):
             self.output_dir = Path(folder)
             self._memory.remember(folder)
             self.changed.emit()
+
+    @property
+    def output_warning(self) -> str:
+        """Solo avisa: la carpeta la elige la persona. Compara rutas, sin mirar el disco."""
+        inside = any(self.output_dir.is_relative_to(root) for root in self._synced_folders)
+        return ONEDRIVE_WARNING if inside else ""
 
     @property
     def can_transcribe(self) -> bool:

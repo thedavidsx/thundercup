@@ -5,10 +5,9 @@ auditoría. Las versiones salen de `uv.lock` (versión fija y huellas); una prue
 (`tests/unit/test_inventory.py`) falla si cambia una y esta tabla no. Las licencias son las que
 declara cada paquete en sus metadatos, leídas el 27-dic-2026. No es asesoría legal.
 
-**Producto: VideoScriptio 0.2.0** (V1.1). Sin componentes nuevos respecto de la 0.1.0: `uv.lock` no
-cambió salvo la versión y el nombre del propio producto. Los dos modelos de voz ya figuraban desde
-T11 y no viajan. Una prueba compara esta versión con `pyproject.toml`, `uv.lock` y
-`videoscriptio.__version__`.
+**Producto: VideoScriptio 0.2.1** (V1.1). Sin componentes nuevos respecto de la 0.2.0: en
+`uv.lock` solo cambia la versión del propio producto. Los dos modelos de voz no viajan. Una prueba
+compara esta versión con `pyproject.toml`, `uv.lock` y `videoscriptio.__version__`.
 
 **El código fuente de este repositorio es MIT. El paquete de Windows no se publica:** incluye
 componentes con otras licencias. Entregarlo a terceros exige antes revisar la de FFmpeg (GPL, ver
@@ -58,7 +57,7 @@ más abajo) y adjuntar los avisos de cada componente.
 | Qt | 6.12.1 | LGPL-3.0 o GPL | Dentro de las ruedas de PySide6 (DLL junto al programa, enlace dinámico) |
 | Copia de FFmpeg de Qt Multimedia | la de Qt 6.12.1 | LGPL-2.1 | Complemento `multimedia` de PySide6; solo reproduce archivos ya validados (D6) |
 | Bibliotecas de FFmpeg de OpenCV | la de opencv-python-headless 5.1.0.95 | LGPL-2.1 | Dentro de la rueda de OpenCV; VideoScriptio no abre videos con OpenCV |
-| Bibliotecas de FFmpeg de PyAV (`_internal/av.libs`) | la de av 19.1.0 (avcodec 63) | **GPL**: la carpeta incluye `libx264` y `libx265`, que son GPL | Dentro de la rueda de av; faster-whisper las importa pero VideoScriptio no las usa para leer archivos (D10). No se pueden quitar sin romper el motor de voz |
+| Bibliotecas de FFmpeg de PyAV (`_internal/av.libs`) | la de av 19.1.0 (avcodec 63) | **GPL**: la carpeta incluye `libx264` y `libx265`, que son GPL | Dentro de la rueda de av; faster-whisper las importa pero VideoScriptio no las usa para leer archivos (D10). Hoy viajan: reemplazar PyAV no se ha probado con una transcripción completa |
 | Python (intérprete) | 3.13 | PSF-2.0 | Lo incluye PyInstaller |
 | PyInstaller (cargador) | 6.22.3 | GPL-2.0 con excepción que permite empaquetar programas con otra licencia | Solo el cargador de los `.exe`; PyInstaller no se distribuye |
 | Modelo faster-whisper-small («Liviana») | revisión 536b0662… | MIT | **No viaja**: se descarga con consentimiento (D9), 486 MB |
@@ -87,19 +86,20 @@ Sans`). No se distribuye ninguna.
 ## Auditoría de dependencias
 
 Comando: `uv run python tools/audit.py` (`pip-audit` sobre `uv export --frozen --no-dev` con
-`--require-hashes`; solo lo que se distribuye). Última corrida: 27-dic-2026, con red. No se repitió
-al preparar la 0.2.0 (T13), que se hizo sin red: las dependencias son las mismas, pero la base de
-vulnerabilidades sí puede haber cambiado desde esa corrida.
+`--require-hashes`; solo lo que se distribuye). Última corrida: 28-dic-2026, con red: sin
+vulnerabilidades conocidas fuera de la aceptada. Corre con cada cambio y, desde que el flujo
+semanal esté en la rama principal, una vez por semana.
 
-| Hallazgo | Paquete | Estado |
-|---|---|---|
-| CVE-2026-137940 | pillow 13.0.0 | **Aceptado** |
+| Hallazgo | Paquete | Estado | Vale hasta |
+|---|---|---|---|
+| CVE-2026-137940 | pillow 13.0.0 | **Aceptado** | 2027-01-15 |
 
-CVE-2026-137940 no tiene versión corregida (revisado el 27-dic-2026). Afecta a `ImageMath` y a
+CVE-2026-137940 no tenía versión corregida publicada al 27-dic-2026. Afecta a `ImageMath` y a
 TIFF manipulados. VideoScriptio no usa `ImageMath`, no importa Pillow directamente y ReportLab solo
 le entrega JPEG que genera el propio programa (`infrastructure/exporters/pdf.py`). La excepción
-está en `tools/audit.py`, solo para ese identificador y con su motivo. Hay que volver a mirar
-cuando Pillow publique una versión corregida; ahí se quita la excepción.
+está en `tools/audit.py`, solo para ese identificador, con su motivo y su vencimiento: pasada esa
+fecha la auditoría falla aunque no haya otro hallazgo. Cuando se publique Pillow 13.1.0 se actualiza
+y se quita la excepción.
 
 Fuera de la auditoría: las herramientas de desarrollo (pytest, ruff, mypy, PyInstaller…) no viajan.
 `pip-audit` no revisa FFmpeg, Qt ni las bibliotecas nativas que traen las ruedas: **no hay

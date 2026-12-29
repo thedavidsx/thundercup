@@ -1,6 +1,9 @@
+import sys
+
 import pytest
 from PySide6.QtCore import QObject, Signal
 
+from videoscriptio.bootstrap.settings import synced_folders
 from videoscriptio.domain.media import Media
 from videoscriptio.domain.options import CaptureMethod, ExtractionOptions
 from videoscriptio.presentation.viewmodels.configure import ConfigureViewModel
@@ -56,6 +59,62 @@ def test_cancelling_the_folder_dialog_changes_and_remembers_nothing(make, tmp_pa
     configure.choose_output("")
     assert configure.output_dir == tmp_path
     assert memory.folder == ""
+
+
+@pytest.mark.parametrize(
+    ("folder", "warned"),
+    [
+        ("OneDrive", True),
+        ("OneDrive/Documentos/VideoScriptio", True),
+        ("Documentos/VideoScriptio", False),
+        ("OneDrive - copia/VideoScriptio", False),  # empieza igual, pero es otra carpeta
+    ],
+)
+def test_only_a_destination_inside_onedrive_is_warned(qapp, tmp_path, folder, warned):
+    session = SessionViewModel(None, None)
+    configure = ConfigureViewModel(
+        session, FakeModel(), tmp_path, Memory(), synced_folders=(tmp_path / "OneDrive",)
+    )
+    session._opened(media())
+    configure.choose_output(str(tmp_path / folder))
+    assert bool(configure.output_warning) is warned
+    assert configure.can_start  # avisa, no impide
+    if warned:
+        assert "OneDrive" in configure.output_warning
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="en Windows la ruta no distingue mayúsculas")
+def test_the_onedrive_warning_ignores_letter_case(qapp, tmp_path):
+    configure = ConfigureViewModel(
+        SessionViewModel(None, None),
+        FakeModel(),
+        tmp_path / "onedrive" / "videos",
+        Memory(),
+        synced_folders=(tmp_path / "OneDrive",),
+    )
+    assert configure.output_warning
+
+
+def test_without_onedrive_nothing_is_warned(make):
+    _, configure = make()
+    assert configure.output_warning == ""
+
+
+def test_the_onedrive_folders_come_from_what_windows_declares(tmp_path):
+    personal, work = tmp_path / "OneDrive", tmp_path / "OneDrive - ACME"
+    environment = {
+        "OneDrive": str(work),
+        "OneDriveCommercial": str(work),  # la misma cuenta, anunciada dos veces
+        "OneDriveConsumer": str(personal),
+        "OTRA": str(tmp_path),
+    }
+    assert set(synced_folders(environment)) == {personal, work}
+
+
+def test_an_empty_or_relative_onedrive_variable_is_ignored():
+    # «.» contendría cualquier ruta relativa y «» es la carpeta actual.
+    assert synced_folders({"OneDrive": "", "OneDriveConsumer": "relativa"}) == ()
+    assert synced_folders({}) == ()
 
 
 def test_options_reject_impossible_intervals():

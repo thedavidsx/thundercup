@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,6 +29,14 @@ class Settings:
     media_limits: MediaLimits = field(default_factory=MediaLimits)
     change_thresholds: Thresholds = field(default_factory=Thresholds)
     capture_limits: CaptureLimits = field(default_factory=CaptureLimits)
+    synced_folders: tuple[Path, ...] = ()
+
+
+def synced_folders(environment: Mapping[str, str]) -> tuple[Path, ...]:
+    """Las carpetas que OneDrive declara sincronizar. No se detectan otros servicios."""
+    names = ("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
+    declared = (Path(environment.get(name, "")) for name in names)
+    return tuple(dict.fromkeys(folder for folder in declared if folder.is_absolute()))
 
 
 def _data_dir() -> Path:
@@ -65,4 +74,5 @@ def load_settings() -> Settings:
         voice_worker=_voice_worker(),
         # Deja la mitad de los núcleos para la interfaz y lo demás del equipo.
         voice_threads=max(1, min(8, (os.cpu_count() or 2) // 2)),
+        synced_folders=synced_folders(os.environ),
     )

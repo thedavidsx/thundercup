@@ -7,6 +7,7 @@ uv run python tools/screenshots.py --temas CARPETA_DE_SALIDA    (las cuatro etap
 uv run python tools/screenshots.py --readme docs/imagenes       (las imágenes del README)
 uv run python tools/screenshots.py --compacta CARPETA_DE_SALIDA (etapas y diálogos a 911 × 512)
 uv run python tools/screenshots.py --confirmaciones CARPETA     (avisos antes de perder un trabajo)
+uv run python tools/screenshots.py --onedrive CARPETA           (Destino dentro y fuera de OneDrive)
 """
 
 from __future__ import annotations
@@ -318,6 +319,27 @@ def confirmation_screens(window: MainWindow, output: Path, neutral: Path) -> Non
     window.ask = lambda *_: True
 
 
+SYNCED = Path("C:/Documentos/OneDrive")  # inventada: hace de carpeta de OneDrive
+
+
+def onedrive_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Destino dentro de OneDrive, con el aviso, y fuera, sin él; en Configurar y en Exportar."""
+    window.resize(1440, 960)
+    for name, folder in (("dentro", SYNCED / "VideoScriptio"), ("fuera", neutral)):
+        window.configure.choose_output(str(folder))
+        window.show_stage(1)
+        settle(500)
+        shoot(window, output / f"destino-{name}-de-onedrive.png")
+        window.show_stage(3)
+        window.export.refresh()
+        wait(lambda: window.export.plan is not None)
+        settle(500)  # los avisos agrandan la página: recién después se baja hasta el final
+        bar = window.export_page.body.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        settle(200)
+        shoot(window, output / f"exportar-{name}-de-onedrive.png")
+
+
 def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     """Las cuatro imágenes que enlaza el README, a 1440 × 960."""
     window.resize(1440, 960)
@@ -409,6 +431,7 @@ def main() -> None:
         "--readme": readme_screens,
         "--compacta": compact_screens,
         "--confirmaciones": confirmation_screens,
+        "--onedrive": onedrive_screens,
     }.get(sys.argv[1])
     QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
     if sys.argv[1] == "--demo" or batch:
@@ -421,7 +444,12 @@ def main() -> None:
     configure_application(app)
     # Carpeta de destino neutra: la real contiene el nombre de la persona y de su organización.
     neutral = Path("C:/Documentos/VideoScriptio")
-    settings = replace(load_settings(), data_dir=Path(tempfile.mkdtemp()), output_dir=neutral)
+    settings = replace(
+        load_settings(),
+        data_dir=Path(tempfile.mkdtemp()),
+        output_dir=neutral,
+        synced_folders=(SYNCED,),
+    )
     use_cases = build_use_cases(settings)
     original = use_cases.process_video
     process = ProcessVideo(original._extract_captures, ScriptedVoice(script), original._journal)

@@ -7,7 +7,7 @@ Qué debe mostrar cada etapa y con qué medidas. Los valores de color de abajo s
 | Etapa | Objetivo | Implementación esperada |
 |---|---|---|
 | 01 Importar | Elegir archivo sin configuración previa | Arrastre, selector, validación, mensaje de formato ilegible y acción para reemplazar. |
-| 02 Configurar | Tomar decisiones antes del trabajo | Vista previa a la izquierda. A la derecha activar texto e imágenes por separado. Mostrar intervalo solo cuando corresponda. Añadir selector de destino, modelo local y estado de disponibilidad. |
+| 02 Configurar | Tomar decisiones antes del trabajo | Vista previa a la izquierda. A la derecha activar texto e imágenes por separado. Mostrar intervalo solo cuando corresponda. Añadir selector de destino, modelo local y estado de disponibilidad. Si el destino está dentro de OneDrive, avisar bajo la carpeta, sin impedirlo; el mismo aviso va en Exportar. |
 | 03 Procesando | Comunicar avance sin bloquear | Es un estado de Configurar. Mantener nombre, etapa real y cancelación. Si no se conoce la duración, usar indicador indeterminado. Al fallar, conservar lo útil y ofrecer reintento. |
 | 04 Revisión | Comparar lo que se dijo con lo que se vio | Reproductor y texto en proporción 56/44, galería inferior. Divisor ajustable. El panel de texto tiene desplazamiento independiente. Al ocultar un panel, aprovechar el espacio disponible. |
 | 05 Exportar | Confirmar exactamente qué se guarda | Recuento de segmentos e imágenes incluidas, formatos compatibles, tiempos, ZIP y destino editable. Al terminar, ofrecer Abrir carpeta y Nuevo video. |

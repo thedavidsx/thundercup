@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 from PySide6.QtWidgets import QLabel, QWidget
 
+from videoscriptio.application.exports.ai_text import AI_HEADER
 from videoscriptio.application.ports.transcription import InstalledModel
 from videoscriptio.application.synchronization.process_video import ProcessVideo
 from videoscriptio.bootstrap.composition import build_use_cases, build_window
@@ -36,8 +37,8 @@ class Clipboard:
     def __init__(self):
         self.text = ""
 
-    def setText(self, text):  # noqa: N802 - nombre de Qt
-        self.text = text
+    def setMimeData(self, mime):  # noqa: N802 - nombre de Qt
+        self.text = mime.text()
 
 
 @pytest.fixture
@@ -165,12 +166,12 @@ def test_review_copies_the_text_as_paragraphs_with_the_corrections(window, qtbot
     window.review.edit("s000001", "Hola, esto es la primera frase.")
     page.copy_ai.copy.click()
     assert clipboard.text == window.review.text_for_ai
-    assert clipboard.text.startswith(
-        "[00:00] Hola, esto es la primera frase. Y esta es la segunda."
-    )
-    assert "\n\n[00:25] Cerramos aquí." in clipboard.text
+    header, _, paragraphs = clipboard.text.partition("\n\n")
+    assert header == AI_HEADER
+    assert paragraphs.startswith("[00:00] Hola, esto es la primera frase. Y esta es la segunda.")
+    assert "\n\n[00:25] Cerramos aquí." in paragraphs
     shown = [segment.text for segment in window.review.review.segments]
-    body = [w for p in clipboard.text.split("\n\n") for w in p.split(" ", 1)[1].split()]
+    body = [w for p in paragraphs.split("\n\n") for w in p.split(" ", 1)[1].split()]
     assert body == " ".join(shown).split()
     assert "Copiado: 2 párrafos" in page.copy_ai.feedback.text()
     assert "![" not in clipboard.text and ".png" not in clipboard.text

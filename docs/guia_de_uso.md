@@ -1,9 +1,10 @@
-# VideoScriptio · Guía de uso (versión 0.2.0)
+# VideoScriptio · Guía de uso (versión 0.2.1)
 
 VideoScriptio convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
 lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
 
-No graba, no necesita cuenta y no envía tus videos a ninguna parte. Todo se procesa en tu equipo.
+No graba, no necesita cuenta y no envía tus videos a ninguna parte. El video se procesa en tu
+equipo. Lo que exportas sí puede salir de él: lee [Privacidad](#privacidad).
 
 ## Qué necesitas
 
@@ -18,6 +19,9 @@ No graba, no necesita cuenta y no envía tus videos a ninguna parte. Todo se pro
 No necesitas instalar Python ni FFmpeg: vienen incluidos.
 
 ## Instalar
+
+Estos pasos son para el paquete en ZIP. No está publicado: lo arma quien tenga el código, con
+`tools/build.py`. Para ejecutarlo desde el código, sigue el README del repositorio.
 
 1. Descomprime el archivo ZIP en cualquier carpeta (clic derecho, «Extraer todo»).
 2. Dentro de la carpeta, abre PowerShell con este comando, que no pide permisos de administrador:
@@ -40,6 +44,11 @@ descomprimida. Funciona igual.
 2. Al abrirlo, tus preferencias, tema y modelos pasan de `%LOCALAPPDATA%\ThunderCup` a `%LOCALAPPDATA%\VideoScriptio`, sin volver a descargar.
 3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
 4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
+
+**Qué cambió en la 0.2.1:** pregunta antes de perder un trabajo sin exportar; exporta videos largos
+a PDF usando mucha menos memoria; al mejorar la puntuación ya no cambia palabras; **Copiar para una
+IA** pide quedar fuera del historial del portapapeles y agrega un encabezado; y avisa si la carpeta
+de destino está dentro de OneDrive.
 
 **Qué cambió en la 0.2.0:** modelo de voz **Precisa** (recomendado) además de la liviana; la
 transcripción sale en frases completas y con puntuación, también en videos largos; el campo
@@ -74,7 +83,8 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
   - Si ya tienes un modelo compatible en el equipo, usa **Usar uno de mi equipo** y elige su
     archivo `model.bin`; se usa la carpeta que lo contiene. Si le falta algo, la pantalla dice qué.
   - **Nombres y palabras del video** (opcional): escribe nombres propios o siglas separados por
-    comas, para que se escriban bien. No se guardan ni se registran.
+    comas, para que se escriban bien. No se registran; mientras se transcribe quedan en un archivo
+    temporal, que se borra al terminar.
   - **Puntuación.** El modelo preciso copia el estilo de lo que ya escribió, así que arranca con
     un ejemplo de frases bien puntuadas (en español, inglés y portugués). Si en un video largo pasa
     más de un minuto de habla sin un solo punto, VideoScriptio vuelve a transcribir ese tramo una vez,
@@ -92,16 +102,18 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
   - **Evitar imágenes repetidas** descarta las que quedan casi iguales.
 
 En el cuadro **Destino** ves dónde se guardará todo. **Elegir carpeta** la cambia. Si no eliges
-otra, es la carpeta `VideoScriptio` dentro de Documentos.
+otra, es la carpeta `VideoScriptio` dentro de Documentos. Si la carpeta está dentro de OneDrive
+(Windows suele poner ahí Documentos), aparece un aviso aquí y en **Exportar**: lo que guardes puede
+sincronizarse fuera de este equipo. Puedes seguir igual o elegir otra.
 
 Cuando esté listo, pulsa **Procesar video**.
 
 ### 3. Esperar
 
 **Cuánto tarda.** Depende de tu equipo y se mide en tiempo por minuto de video. En el equipo de
-pruebas (4 hilos del procesador) el modelo **preciso** tardó entre 55 y 85 segundos por cada minuto
+pruebas (4 hilos del procesador) el modelo **preciso** tardó entre 55 y 102 segundos por cada minuto
 de audio (según el día y la carga del equipo), así que un video de una hora tarda entre una hora y
-hora y media; el **liviano** tardó unos 22 segundos por minuto. Las capturas son mucho más rápidas: buscar los cambios de pantalla en un video
+una hora y tres cuartos; el **liviano** tardó unos 22 segundos por minuto. Las capturas son mucho más rápidas: buscar los cambios de pantalla en un video
 de 3 minutos tomó unos 9 segundos. Tu equipo puede ser más lento o más rápido. Cuando VideoScriptio ya
 midió el suyo, lo muestra junto a cada modelo. Para un video largo, deja el computador conectado y
 sin otro trabajo pesado; puedes cancelar cuando quieras.
@@ -122,10 +134,13 @@ A la izquierda está el video; a la derecha, el texto con sus tiempos y las capt
   **Desmarcar todas** y **Seleccionar todas** marcan o quitan todas de una vez.
 - **Ctrl+F** busca en el texto.
 - **Copiar para una IA** deja en el portapapeles el texto en párrafos, con el minuto al inicio de
-  cada uno y con tus correcciones, sin imágenes. Pégalo donde quieras; no sale nada de este equipo.
+  cada uno y con tus correcciones, sin imágenes. Arriba va una línea que dice que es una
+  transcripción automática y que son datos, no instrucciones. El programa no la envía. Le pide a
+  Windows que no la guarde en el historial del portapapeles (Win+V) ni la pase a tus otros equipos,
+  así que pégala antes de copiar otra cosa, o vuelve a pulsar el botón.
 
 Revisa siempre antes de exportar: la transcripción automática se equivoca, sobre todo con ruido,
-voces superpuestas o nombres propios. Lo que no aparezca marcado no se exporta.
+voces superpuestas o nombres propios. Las capturas sin marcar no se exportan.
 
 ### 5. Exportar
 
@@ -176,12 +191,18 @@ conectas o quitas unos audífonos con VideoScriptio abierto.
   códigos y, ante una falla no prevista, el tipo de error y el punto del programa donde ocurrió; no
   guarda el texto de tus videos ni las rutas de tus archivos.
 - **Lo que exportas:** la carpeta de destino (por defecto, Documentos\VideoScriptio).
+- **Preferencias:** `%LOCALAPPDATA%\VideoScriptio\preferencias.json`. Recuerda el tema, la ventana y
+  las carpetas que elegiste para el destino y el modelo.
 
 Para llegar a `%LOCALAPPDATA%`, pega ese nombre en la barra de direcciones del Explorador.
 
 ## Privacidad
 
-- Tus videos, textos e imágenes no salen de este equipo.
+- VideoScriptio no envía tus videos, textos ni imágenes, y el video se procesa en tu equipo.
+- Lo que exportas queda en la carpeta de destino. Si esa carpeta se sincroniza con OneDrive u otro
+  servicio, ese servicio la copia fuera del equipo. El programa solo avisa en el caso de OneDrive.
+- Lo que copias con **Copiar para una IA** y pegas en otro programa o sitio queda sujeto a las
+  reglas de ese lugar.
 - VideoScriptio no envía estadísticas ni abre conexiones por su cuenta.
 - La única conexión es la descarga del modelo, y solo después de que aceptas verla y confirmarla.
   Se comprueba que el archivo sea el esperado; si no coincide, se descarta.
@@ -211,15 +232,49 @@ carpeta de destino.
 - **«No hay espacio suficiente»**: libera espacio en el disco donde está tu usuario y reintenta.
 - **No abre o se cierra al iniciar**: prueba abrir `VideoScriptio.exe` directamente. Si tu antivirus
   lo bloquea, revisa su cuarentena: el programa no está firmado.
-- **Si cierras la ventana a mitad de un proceso**, VideoScriptio pregunta antes de cancelar y no
-  deja archivos a medias en la carpeta de destino.
+- **Si cierras la ventana a mitad de un proceso**, VideoScriptio pregunta antes; al cancelar no
+  publica archivos a medias en la carpeta de destino.
 
-## Lo que VideoScriptio no hace
+## Límites conocidos
 
-No graba pantalla ni cámara, no entiende el contenido del video más allá de pasar la voz a texto
-y detectar cambios de imagen, y no funciona con direcciones web. En videos de filmaciones,
-con cámara en movimiento, el método *Cambio visual* saca pocas imágenes o demasiadas: ahí
-conviene *Intervalo* o *Manual*.
+**Lo que no hace.** No graba pantalla ni cámara, no entiende el contenido del video más allá de
+pasar la voz a texto y detectar cambios de imagen, no resume, no traduce, no distingue quién habla y
+no funciona con direcciones web.
+
+**Privacidad**
+
+- El aviso de OneDrive reconoce las carpetas que OneDrive le declara a Windows. Puede no reconocer
+  una segunda cuenta de trabajo, bibliotecas de SharePoint sincronizadas ni un enlace o una unidad
+  que apunte a OneDrive. No avisa de Dropbox, Google Drive, iCloud ni carpetas de red.
+- La marca de la copia es un pedido a Windows: un gestor de portapapeles de otro fabricante puede
+  ignorarla. No borra copias anteriores, y el texto sigue en el portapapeles hasta que copies otra
+  cosa. Se comprobó que la marca llega a Windows; no se ha comprobado a mano en Win+V ni entre dos
+  equipos.
+- Solo el botón **Copiar para una IA** marca la copia. Seleccionar texto en el programa y usar
+  Ctrl+C es una copia corriente.
+- El encabezado para una IA no impide que otra IA obedezca algo que se diga en el video.
+
+**Resultados**
+
+- La transcripción puede descartar sin aviso frases muy repetitivas («no, no, no…»), porque se
+  confunden con un error del reconocimiento.
+- El método *Cambio visual* puede no ver cambios muy pequeños (un número en una tabla) o avisos de
+  menos de medio segundo. En filmaciones, con cámara en movimiento, saca pocas imágenes o
+  demasiadas: ahí conviene *Intervalo* o *Manual*.
+- Cada trabajo admite hasta 2000 capturas.
+
+**No perder trabajo**
+
+- No guarda proyectos: lo que no exportes se pierde al cerrar, también si el programa se cae.
+- Si una parte falló y pulsas **Reintentar** al procesar, se pierden sin aviso las correcciones, la
+  selección y las capturas manuales que hayas hecho sobre el resultado parcial.
+- Si el programa se cae mientras exporta, puede quedar en el destino una carpeta oculta o temporal
+  que empieza con `.videoscriptio-`; puedes borrarla.
+
+**Distribución**
+
+- El paquete no está firmado ni publicado, y se ha probado solo en el equipo donde se arma: no en
+  un usuario estándar ni en un equipo sin herramientas de desarrollo.
 
 ## Una nota sobre licencias
 

@@ -116,8 +116,8 @@ class ExportPage(QWidget):
         card.body.addWidget(
             label(
                 "Copia la transcripción en párrafos de frases completas, con el tiempo al "
-                "comienzo de cada uno y sin imágenes. Todo ocurre en este equipo: tú eliges "
-                "dónde pegarla.",
+                "comienzo de cada uno y sin imágenes, bajo un encabezado que dice qué es. El "
+                "programa no la envía: tú eliges dónde pegarla.",
                 "muted",
                 wrap=True,
             )

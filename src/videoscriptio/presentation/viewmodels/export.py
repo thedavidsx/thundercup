@@ -187,6 +187,8 @@ class ExportViewModel(QObject):
     def notices(self) -> tuple[str, ...]:
         """Avisos de antes de escribir: lo que podría sorprender."""
         notes: list[str] = []
+        if self._configure.output_warning:  # aquí también se puede cambiar de carpeta
+            notes.append(self._configure.output_warning)
         if NoticeKind.MARKDOWN_WITHOUT_IMAGES in self._kinds():
             notes.append(MARKDOWN_WITHOUT_IMAGES)
         if self.plan and self.summary:

@@ -106,3 +106,4 @@ def test_every_accepted_audit_finding_is_explained_in_the_inventory():
     text = INVENTORY.read_text("utf-8")
     assert accepted, "si ya no hay hallazgos aceptados, quita esta comprobación"
     assert all(identifier in text for identifier in accepted)
+    assert all(finding.expires.isoformat() in text for finding in accepted.values())

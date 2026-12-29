@@ -129,6 +129,7 @@ def build_window(use_cases: UseCases, settings: Settings) -> MainWindow:
         SpeechModelViewModel(tasks, use_cases.speech_model),
         settings.output_dir,
         RememberedFolder(_preferences(settings)),
+        settings.synced_folders,
     )
     review = ReviewViewModel(
         tasks, session, processing, use_cases.add_capture, use_cases.read_waveform
