@@ -5,7 +5,7 @@ auditoría. Las versiones salen de `uv.lock` (versión fija y huellas); una prue
 (`tests/unit/test_inventory.py`) falla si cambia una y esta tabla no. Las licencias son las que
 declara cada paquete en sus metadatos, leídas el 27-dic-2026. No es asesoría legal.
 
-**Producto: VideoScriptio 0.2.2** (V1.1). Sin componentes nuevos respecto de la 0.2.1: en
+**Producto: VideoScriptio 0.2.3** (V1.1). Sin componentes nuevos respecto de la 0.2.2: en
 `uv.lock` solo cambia la versión del propio producto. Los dos modelos de voz no viajan. Una prueba
 compara esta versión con `pyproject.toml`, `uv.lock` y `videoscriptio.__version__`.
 

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from videoscriptio.domain.options import INTERVAL_CHOICES_S, MAX_INTERVAL_MS
+from videoscriptio.domain.options import INTERVAL_CHOICES_S, MAX_INTERVAL_MS, CaptureMethod
 from videoscriptio.domain.voice_prompt import MAX_NAMES_CHARS, clean_names
 from videoscriptio.presentation.components.form import CheckBox, ComboBox, OptionRow
 from videoscriptio.presentation.components.player import VideoPlayer, VideoSurface
@@ -113,7 +113,10 @@ class ConfigurePage(Page):
         self.method = ComboBox("Método", METHODS)
         for index, (_, method) in enumerate(METHODS):
             self.method.setItemData(index, METHOD_HELP[method], Qt.ItemDataRole.ToolTipRole)
-        self.method.activated.connect(lambda _i: update(method=self.method.currentData()))
+        # Qt devuelve el valor de un StrEnum como `str`: se convierte al salir de la lista.
+        self.method.activated.connect(
+            lambda _i: update(method=CaptureMethod(self.method.currentData()))
+        )
         choices = [(str(s), s * 1000) for s in INTERVAL_CHOICES_S]
         self.interval = ComboBox("Intervalo en segundos", [*choices, ("Personalizado", CUSTOM)])
         self.interval.activated.connect(self._interval_chosen)

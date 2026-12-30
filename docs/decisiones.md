@@ -795,3 +795,15 @@ Límites: (1) Un bucle que el motor entregue con 1,2 s o más entre repeticiones
 transcribir y sale como está. (2) La guardia es una por tramo de audio: las repeticiones partidas por
 el corte de 20 min no se suman entre sí (ya era así). (3) Se probó con un motor simulado: no se
 reprodujo un bucle del motor real ni se midió cuánto separa sus repeticiones.
+
+## D31 · Lo que vuelve de una lista se convierte al salir de Qt
+
+**Causa.** Qt guarda el dato de una opción de lista y devuelve un `StrEnum` como `str`. El método de
+captura llegaba así a las opciones: cualquier elección en **Método** hacía fallar las capturas, desde
+la 0.2.0, y «Reintentar» repetía la falla.
+
+**Qué se hace.** La vista convierte el valor a `CaptureMethod` donde lo lee. Las pruebas de opciones
+de Configurar que dependan de una lista la abren y confirman con Intro, no llaman a
+`configure.update`.
+
+Límite: nada impide que otra lista repita el error; `ExtractionOptions` no comprueba tipos.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "videoscriptio"
-version = "0.2.2"
+version = "0.2.3"
 description = "Convierte videos locales en transcripciones, imágenes y documentos."
 readme = "README.md"
 license = "MIT"
