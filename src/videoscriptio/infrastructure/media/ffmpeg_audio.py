@@ -9,6 +9,7 @@ from videoscriptio.infrastructure.media.arguments import restricted_input
 from videoscriptio.infrastructure.media.binaries import MediaBinaries
 from videoscriptio.infrastructure.media.limits import MediaLimits
 from videoscriptio.infrastructure.media.process import ProcessRunner
+from videoscriptio.infrastructure.security.source_validator import reading_source
 
 
 class FFmpegAudioExtractor:
@@ -27,16 +28,17 @@ class FFmpegAudioExtractor:
             "-af", "aresample=16000:async=1:first_pts=0", "-ac", "1",
             "-c:a", "pcm_s16le", "-f", "wav", "-y", f"file:{destination}",
         ]  # fmt: skip
-        try:
-            self._runner.run(
-                command,
-                timeout_s=self._limits.audio_timeout_s,
-                max_output=1024,
-                cancellation=cancellation,
-            )
-        except VideoScriptioError as error:
-            if error.code is ErrorCode.ENGINE_FAILED:
-                raise VideoScriptioError(ErrorCode.AUDIO_UNREADABLE) from error
-            raise
-        if not Path(destination).is_file():
-            raise VideoScriptioError(ErrorCode.AUDIO_UNREADABLE)
+        with reading_source(media):
+            try:
+                self._runner.run(
+                    command,
+                    timeout_s=self._limits.audio_timeout_s,
+                    max_output=1024,
+                    cancellation=cancellation,
+                )
+            except VideoScriptioError as error:
+                if error.code is ErrorCode.ENGINE_FAILED:
+                    raise VideoScriptioError(ErrorCode.AUDIO_UNREADABLE) from error
+                raise
+            if not Path(destination).is_file():
+                raise VideoScriptioError(ErrorCode.AUDIO_UNREADABLE)

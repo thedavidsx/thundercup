@@ -41,6 +41,7 @@ from videoscriptio.domain.segments import RawSegment
 from videoscriptio.presentation.components.form import CheckBox, ComboBox
 from videoscriptio.presentation.components.gallery import CAPTURE
 from videoscriptio.presentation.components.header import StepButton
+from videoscriptio.presentation.components.lost_corrections import LostCorrections
 from videoscriptio.presentation.components.timeline import Timeline
 from videoscriptio.presentation.components.transcript import SEGMENT
 from videoscriptio.presentation.components.widgets import Card, button, label
@@ -250,6 +251,21 @@ def test_states_that_the_stages_hide_are_readable(window, theme):
     host.close()
     assert measured >= 30
     assert not bad, bad
+
+
+@pytest.mark.parametrize("theme", list(THEMES.values()), ids=lambda theme: theme.key)
+def test_the_box_of_lost_corrections_is_readable(window, theme):
+    window.themes.preview(theme.key)
+    box = LostCorrections(2, "[00:10] Primera corrección\n\n[01:02] Segunda", window)
+    box.show()
+    box.feedback.setText("Copiado. Pégalo donde quieras.")  # sin tocar el portapapeles real
+    measured, bad = audit(box, theme)
+    needed = TEXT_HIGH if theme is CONTRAST else TEXT
+    listed = measure(box.listing.viewport().grab().toImage())
+    box.close()
+    assert measured >= 5
+    assert not bad, bad
+    assert listed >= needed
 
 
 @pytest.mark.parametrize("theme", list(THEMES.values()), ids=lambda theme: theme.key)

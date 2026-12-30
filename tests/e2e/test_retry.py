@@ -1,4 +1,4 @@
-"""TC-016: «Reintentar» no borra lo que la persona hizo sobre un resultado parcial.
+"""TC-016 y TC-019: «Reintentar» no borra lo que la persona hizo sobre un resultado parcial.
 
 La ventana real y la extracción real, con un motor de voz de guion fijo y cortes a pedido.
 """
@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QPlainTextEdit
 
 from videoscriptio.application.exports.document import ExportFormat as F
@@ -21,6 +21,7 @@ from videoscriptio.domain.captures import CaptureOrigin
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 from videoscriptio.domain.options import CaptureMethod
 from videoscriptio.domain.segments import RawSegment
+from videoscriptio.presentation.components.lost_corrections import LostCorrections
 from videoscriptio.presentation.viewmodels.export import ExportState
 from videoscriptio.presentation.viewmodels.processing import State
 
@@ -28,8 +29,14 @@ pytestmark = pytest.mark.media
 
 QUESTION = (
     "¿Reintentar la transcripción?",
-    "El texto se transcribe de nuevo y se perderán tus correcciones.",
+    "El texto se transcribe de nuevo. Tus correcciones se conservan donde la frase no cambie; "
+    "las demás se mostrarán al terminar.",
     "Reintentar",
+)
+MARKS = (
+    "ExcludeClipboardContentFromMonitorProcessing",
+    "CanIncludeInClipboardHistory",
+    "CanUploadToCloudClipboard",
 )
 ALL = [0, 5000, 10_000, 15_000, 20_000, 25_000]
 MANUAL_ID = "c000012000"
@@ -190,6 +197,13 @@ def times(window):
     return [capture.time_ms for capture in window.review.review.captures]
 
 
+def lost_box(window):
+    """El cuadro de las correcciones que no calzaron, si está abierto."""
+    shown = [box for box in window.findChildren(LostCorrections) if box.isVisible()]
+    assert len(shown) <= 1
+    return shown[0] if shown else None
+
+
 def files_exist(window):
     workspace = window.processing.workspace
     return all(
@@ -257,8 +271,8 @@ def test_with_corrections_it_asks_first_and_cancelling_changes_nothing(window, q
     retry(window, qtbot)
     assert window.ask.asked == [QUESTION, QUESTION]
     assert window.processing.state is State.DONE and voice.calls == 2
-    assert texts(window) == ["Primera escena", "Segunda escena", "Tercera escena"]
-    assert not window.review.review.corrected
+    assert texts(window) == ["Primera, corregida", "Segunda escena", "Tercera escena"]
+    assert lost_box(window) is None  # la frase no cambió: no hay nada que mostrar
     assert_kept(window)
 
 
@@ -270,9 +284,133 @@ def test_both_tasks_failed_keep_what_the_person_did(window, qtbot, extraction, v
     retry(window, qtbot)
     assert window.ask.asked == [QUESTION]
     assert window.processing.state is State.DONE
-    assert texts(window) == ["Primera escena", "Segunda escena", "Tercera escena"]
+    assert texts(window) == ["Primera, corregida", "Segunda escena", "Tercera escena"]
     assert times(window) == sorted([*ALL, 12_000])
+    assert lost_box(window) is None
     assert_kept(window)
+
+
+HEARD_OTHERWISE = RawSegment(10_000, 14_000, "Segunda escena, oída de otra manera")
+
+
+def correct_two_and_hear_one_otherwise(window, qtbot, voice, end=None):
+    """Corrige dos frases; al reintentar, la segunda sale distinta."""
+    voice.attempts = [BROKEN, ((FIRST, HEARD_OTHERWISE, THIRD), end)]
+    process(window, qtbot)
+    work_on_it(window, qtbot)
+    window.review.edit("s000002", "Segunda, <b>corregida</b>")
+    retry(window, qtbot)
+
+
+@pytest.fixture
+def clipboard(monkeypatch):
+    """Un portapapeles de mentira: la prueba no toca el de la persona que la corre."""
+
+    class Clipboard:
+        mime = None
+
+        def setMimeData(self, mime):  # noqa: N802 - nombre de Qt
+            self.mime = mime
+
+    fake = Clipboard()
+
+    class Application:
+        @staticmethod
+        def clipboard():
+            return fake
+
+    monkeypatch.setattr(
+        "videoscriptio.presentation.components.lost_corrections.QGuiApplication", Application
+    )
+    return fake
+
+
+def assert_private(mime):
+    for mark in MARKS:
+        name = f'application/x-qt-windows-mime;value="{mark}"'
+        assert bytes(mime.data(name)) == bytes(4), mark
+
+
+def test_what_does_not_fit_is_shown_at_the_end_and_can_be_copied(window, qtbot, voice, clipboard):
+    correct_two_and_hear_one_otherwise(window, qtbot, voice)
+    assert window.processing.state is State.DONE
+    assert texts(window) == ["Primera, corregida", HEARD_OTHERWISE.text, "Tercera escena"]
+    box = lost_box(window)
+    assert box is not None and box.isModal()
+    assert box.heading.text() == "1 corrección no se pudo conservar"
+    # Con su minuto, el texto corregido, y tal cual: sin interpretarlo como formato.
+    expected = "[00:10] Segunda, <b>corregida</b>"
+    assert box.listing.toPlainText() == expected and box.listing.isReadOnly()
+    assert clipboard.mime is None  # nada se copia sin pedirlo
+
+    box.copy.click()
+    assert clipboard.mime.text() == expected
+    assert_private(clipboard.mime)
+    assert box.isVisible() and box.feedback.text()  # copiar no la cierra
+    assert len(window.review.review.lost) == 1  # siguen disponibles mientras no se cierre
+    box.copy.click()
+    assert clipboard.mime.text() == expected
+
+    box.close_button.click()
+    assert window.review.review.lost == ()
+    qtbot.waitUntil(lambda: lost_box(window) is None, timeout=5000)
+
+
+def test_without_a_clipboard_it_says_so_and_nothing_is_lost(window, qtbot, voice, monkeypatch):
+    class Application:
+        @staticmethod
+        def clipboard():
+            return None
+
+    monkeypatch.setattr(
+        "videoscriptio.presentation.components.lost_corrections.QGuiApplication", Application
+    )
+    correct_two_and_hear_one_otherwise(window, qtbot, voice)
+    box = lost_box(window)
+    box.copy.click()
+    assert box.feedback.text() == "No se pudo acceder al portapapeles."
+    assert box.isVisible() and len(window.review.review.lost) == 1
+
+
+def test_copying_a_selection_of_the_box_is_private_too(window, qtbot, voice):
+    correct_two_and_hear_one_otherwise(window, qtbot, voice)
+    listing = lost_box(window).listing
+    listing.selectAll()
+    mime = listing.createMimeDataFromSelection()
+    assert mime.text() == "[00:10] Segunda, <b>corregida</b>"
+    assert_private(mime)
+
+
+def test_escape_also_closes_the_box_and_it_does_not_come_back(window, qtbot, voice):
+    correct_two_and_hear_one_otherwise(window, qtbot, voice)
+    qtbot.keyClick(lost_box(window), Qt.Key.Key_Escape)
+    assert window.review.review.lost == ()
+    window.review.load()
+    assert lost_box(window) is None
+
+
+def test_a_retry_that_fails_with_a_different_text_also_shows_them(window, qtbot, voice):
+    correct_two_and_hear_one_otherwise(window, qtbot, voice, ErrorCode.TRANSCRIPTION_FAILED)
+    assert window.processing.state is State.PARTIAL
+    assert texts(window) == ["Primera, corregida", HEARD_OTHERWISE.text, "Tercera escena"]
+    assert "Segunda, <b>corregida</b>" in lost_box(window).listing.toPlainText()
+
+
+def test_many_lost_corrections_fit_in_the_smallest_window_checked(window, qtbot, voice):
+    heard = tuple(RawSegment(500 * n, 500 * n + 400, f"Frase {n}") for n in range(40))
+    voice.attempts = [(heard, ErrorCode.TRANSCRIPTION_FAILED), ((), None)]
+    window.resize(911, 512)
+    process(window, qtbot)
+    for number in range(1, 41):
+        window.review.edit(f"s{number:06d}", f"Corrección larga número {number}. " * 8)
+    retry(window, qtbot)
+    box = lost_box(window)
+    assert box.heading.text() == "40 correcciones no se pudieron conservar"
+    assert box.listing.toPlainText().count("Corrección larga número 40.") == 8
+    assert box.width() <= 911 and box.height() <= 512
+    assert box.listing.verticalScrollBar().maximum() > 0
+    for button in (box.copy, box.close_button):
+        assert box.rect().contains(button.geometry()), button.text()
 
 
 @pytest.mark.parametrize(
@@ -290,6 +428,7 @@ def test_a_retry_that_fails_again_brings_the_corrections_back(
     assert window.processing.state is State.PARTIAL
     assert (texts(window), shown(window)) == before
     assert window.review.review.corrected
+    assert lost_box(window) is None
     assert_kept(window)
 
 
@@ -305,6 +444,7 @@ def test_a_cancelled_retry_brings_everything_back(window, qtbot, voice):
     settle(window, qtbot)
     assert window.processing.state is State.PARTIAL and window.processing.result.cancelled
     assert (texts(window), shown(window)) == before
+    assert lost_box(window) is None
     assert_kept(window)
 
 

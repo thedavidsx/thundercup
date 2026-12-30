@@ -728,13 +728,70 @@ exporta un video con el ejecutable.
 
 **Qué se hace.** La revisión dura lo mismo que el trabajo: tras un reintento se pone al día
 (`Review.reload`) en vez de armarse de nuevo, y se descarta solo con el trabajo (otro video o
-procesar de nuevo). Las correcciones se quedan mientras el texto reconocido sea idéntico: la tarea no
-se repitió, el reintento llegó menos lejos o volvió a oír lo mismo. Las capturas a mano se quedan
-siempre, una por fotograma, y una que vuelve a salir conserva su marca. Si se va a transcribir de
-nuevo y hay correcciones, se pregunta antes.
+procesar de nuevo). Las capturas a mano se quedan siempre, una por fotograma, y una que vuelve a
+salir conserva su marca. Si se va a transcribir de nuevo y hay correcciones, se pregunta antes.
 
-**Límites.** (1) No se fusionan correcciones con un texto nuevo: basta un segmento distinto para
-reemplazarlo entero, también si el reintento falla pero llega igual o más lejos. (2) La pregunta sale
-antes de saber qué oirá el motor: si el texto vuelve idéntico, las correcciones se quedan igual.
-(3) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (4) Se
-probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo.
+**Correcciones (TC-019).** Cuando llega otro texto, una corrección pasa al segmento nuevo solo si
+coinciden inicio, fin y texto original: sin parecidos ni tiempos aproximados. El identificador no
+cuenta, porque es la posición. Las frases idénticas se emparejan en orden. Las que no calzan se
+muestran al terminar, con su minuto y el texto corregido, en un cuadro con **Copiar**; quedan
+disponibles hasta cerrarlo. La copia, también con Ctrl+C dentro del cuadro, lleva las marcas de
+privacidad de D27.
+
+**Límites.** (1) No se unen ni se dividen correcciones: si la frase se parte, se junta, cambia una
+letra o se corre un milisegundo, va al cuadro. (2) Cerrar el cuadro, también con Escape, las
+descarta: no se guardan en ninguna parte. (3) La pregunta sale antes de saber qué oirá el motor.
+(4) «Se conservó», en Procesando, cuenta lo que obtuvo el trabajo, no las capturas a mano. (5) Se
+probó con un motor de voz de guion y cortes provocados, no con fallas reales de FFmpeg o del modelo;
+no se midió cuántas frases repite idénticas el motor real entre dos transcripciones.
+
+## D29 · El video que se lee es el que se importó
+
+**Qué se hace.** `Media` lleva el tamaño y la fecha leídos al importar, fuera de su `repr`. Una sola
+comprobación (`ensure_unchanged`, junto al validador de origen) los compara con el archivo: si no
+está, `SOURCE_NOT_FOUND`; si el tamaño o la fecha son otros, o hay un enlace o una carpeta en su
+lugar, `SOURCE_CHANGED`. Cada lectura de FFmpeg (fotograma, búsqueda de cambios, audio y forma de
+onda) va dentro de `reading_source`, que comprueba antes y después, así que lo leído de un archivo
+que cambió no sale del adaptador y «Reintentar» pasa por lo mismo. Si la lectura falla porque el
+archivo cambió, se informa eso y no la falla del motor; cancelar sigue siendo cancelar. El índice de
+marcas solo se guarda si el archivo seguía igual después de leerlo. Transcribir usa el audio ya
+extraído y no comprueba de nuevo.
+
+**Límites.** (1) No se calcula la huella del contenido: un archivo distinto con el mismo tamaño y la
+misma fecha pasa por el original, y también uno que cambie y vuelva a quedar igual durante una
+lectura. (2) No se vigila en segundo plano: el aviso aparece al leer. Si falla la forma de onda
+queda la barra de tiempo, sin mensaje; este sale al procesar o capturar. (3) El reproductor de
+Revisar abre lo que haya en la ruta: puede mostrar el archivo nuevo. (4) Se probó en un disco local
+de Windows, no en unidades de red ni con archivos de OneDrive sin descargar.
+
+## D30 · Una repetición con pausa no es un bucle
+
+**Qué cambia.** Tres textos iguales se vuelven a transcribir solo si vienen pegados. Si entre el fin
+de uno y el inicio del siguiente hay una pausa, la cuenta parte de nuevo. El texto sobre un silencio
+y el que se comprime demasiado se tratan como antes, y la confianza del motor no excusa un bucle.
+
+**La pausa** es `PAUSE_MS` (1,2 s), la que ya corta una frase sin punto (D20): es lo que el dominio
+llama una pausa. `SOFT_PAUSE_MS` (0,4 s) no sirve aquí: solo marca dónde partir una frase demasiado
+larga.
+
+**Antes y después**, medido sobre la guardia sola (`test_voice_guards.py`), como «reprocesos /
+segundos releídos»:
+
+| Repetición del mismo texto | Antes | Después |
+|---|---|---|
+| En 0, 30 y 60 s | 1 / 61 | 0 / 0 |
+| Cada 20 s durante 10 min | 10 / 406 | 0 / 0 |
+| Tres seguidas, en 0, 1 y 2 s | 1 / 3 | 1 / 3 |
+| 30 seguidas | 10 / 30 | 10 / 30 |
+| Una en 0 s y tres seguidas en 30, 31 y 32 s | 1 / 32 | 1 / 3 |
+| Dos antes del corte de 20 min y tres después | 1 / 3 | 1 / 3 |
+
+**Medición** (`medir-voz`, precisa, voz de Windows con ruido a 10 dB, 8 min, mismo audio antes y
+después): error por palabra 0,6 % en las dos; comas, puntos y preguntas iguales (100 %, 100 %,
+75 %); ninguna palabra sobre silencio ni música. Ese audio no repite frases: la medición muestra que
+lo demás no cambió.
+
+Límites: (1) Un bucle que el motor entregue con 1,2 s o más entre repeticiones ya no se vuelve a
+transcribir y sale como está. (2) La guardia es una por tramo de audio: las repeticiones partidas por
+el corte de 20 min no se suman entre sí (ya era así). (3) Se probó con un motor simulado: no se
+reprodujo un bucle del motor real ni se midió cuánto separa sus repeticiones.

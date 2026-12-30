@@ -1,14 +1,18 @@
-"""S01: qué se acepta como origen, antes de que lo vea ningún decodificador."""
+"""S01: qué se acepta como origen, antes de que lo vea ningún decodificador, y que cada
+lectura posterior sea de ese mismo archivo."""
 
 from __future__ import annotations
 
 import re
 import stat
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from videoscriptio.application.ports.media import ValidatedSource
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.media import Media
 
 # Cualquier «esquema:» de dos letras o más (http:, file:, concat:, \\?\ se trata aparte).
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]+:")
@@ -36,6 +40,37 @@ def _on_network_drive(path: Path) -> bool:
     import ctypes
 
     return bool(ctypes.windll.kernel32.GetDriveTypeW(path.anchor) == _DRIVE_REMOTE)
+
+
+def ensure_unchanged(media: Media) -> None:
+    """El archivo sigue siendo el importado: mismo tamaño y misma fecha.
+
+    No sigue enlaces: la ruta se guardó ya resuelta, así que un enlace en su lugar es otra cosa.
+    """
+    try:
+        info = Path(media.source).lstat()
+    except OSError as error:
+        raise VideoScriptioError(ErrorCode.SOURCE_NOT_FOUND) from error
+    imported = (media.size, media.modified_ns)
+    if not stat.S_ISREG(info.st_mode) or (info.st_size, info.st_mtime_ns) != imported:
+        raise VideoScriptioError(ErrorCode.SOURCE_CHANGED)
+
+
+@contextmanager
+def reading_source(media: Media) -> Iterator[None]:
+    """Envuelve una lectura del video: comprueba antes y después que sea el importado.
+
+    Lo leído de un archivo que cambió no sale del bloque. Si la lectura falla y el archivo cambió,
+    se informa el cambio, que es la causa. Cancelar sigue siendo cancelar.
+    """
+    ensure_unchanged(media)
+    try:
+        yield
+    except VideoScriptioError as error:
+        if error.code is not ErrorCode.CANCELLED:
+            ensure_unchanged(media)
+        raise
+    ensure_unchanged(media)
 
 
 class LocalSourceValidator:

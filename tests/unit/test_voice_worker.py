@@ -250,6 +250,18 @@ def test_with_continuity_a_loop_is_transcribed_again_without_context():
     assert engine.calls[2][0] == 60 * RATE - 13 * RATE
 
 
+def test_with_continuity_repetitions_apart_are_one_pass_and_come_out_complete():
+    apart = [segment("De acuerdo.", t, t + 1.0) for t in (0.0, 30.0, 58.0)]
+    engine = FakeEngine([apart])
+    _, heard = run(engine, Settings("es", 2, continuity=True))
+    assert len(engine.calls) == 1  # nada se vuelve a transcribir
+    assert [(h.start_ms, h.text) for h in heard] == [
+        (0, "De acuerdo."),
+        (30_000, "De acuerdo."),
+        (58_000, "De acuerdo."),
+    ]
+
+
 def test_with_continuity_normal_speech_is_one_pass_and_in_order():
     engine = FakeEngine([[segment(f"Frase {n}.", n, n + 0.9) for n in range(6)]])
     _, heard = run(engine, Settings("es", 2, continuity=True))

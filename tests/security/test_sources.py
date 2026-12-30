@@ -1,6 +1,7 @@
 """S01 y S02: qué entra, y con qué argumentos llega a FFmpeg."""
 
 import http.server
+import os
 import threading
 from pathlib import Path
 
@@ -8,10 +9,14 @@ import pytest
 
 from videoscriptio.bootstrap.composition import build_use_cases
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.domain.media import Media
 from videoscriptio.infrastructure.media.arguments import restricted_input
 from videoscriptio.infrastructure.media.binaries import locate_binaries
 from videoscriptio.infrastructure.media.process import ProcessRunner
-from videoscriptio.infrastructure.security.source_validator import LocalSourceValidator
+from videoscriptio.infrastructure.security.source_validator import (
+    LocalSourceValidator,
+    ensure_unchanged,
+)
 
 MP4 = b"\x00\x00\x00\x18ftypisom" + b"\0" * 32
 
@@ -50,6 +55,53 @@ def test_accepts_difficult_names(tmp_path):
     path = tmp_path / "clase nº 3 — ñandú & $(calc) %d 'x'.mp4"
     path.write_bytes(MP4)
     assert LocalSourceValidator().validate(str(path)).name == path.name
+
+
+def imported(path: Path) -> Media:
+    source = LocalSourceValidator().validate(str(path))
+    return Media(
+        "a", source.name, source.path, 1000, 1, 1, 0, False,
+        size=source.size, modified_ns=source.modified_ns,
+    )  # fmt: skip
+
+
+def changed(media: Media) -> ErrorCode:
+    with pytest.raises(VideoScriptioError) as caught:
+        ensure_unchanged(media)
+    return caught.value.code
+
+
+def test_the_imported_file_keeps_its_size_and_date(tmp_path):
+    path = tmp_path / "v.mp4"
+    path.write_bytes(MP4)
+    media = imported(path)
+    ensure_unchanged(media)
+    date = (media.modified_ns, media.modified_ns)
+
+    path.write_bytes(MP4 + b"x")  # otro tamaño con la misma fecha
+    os.utime(path, ns=date)
+    assert changed(media) is ErrorCode.SOURCE_CHANGED
+
+    path.write_bytes(MP4)  # el mismo tamaño con otra fecha
+    os.utime(path, ns=(media.modified_ns + 2_000_000_000,) * 2)
+    assert changed(media) is ErrorCode.SOURCE_CHANGED
+
+    path.unlink()
+    assert changed(media) is ErrorCode.SOURCE_NOT_FOUND
+    path.mkdir()
+    assert changed(media) is ErrorCode.SOURCE_CHANGED
+
+
+def test_a_link_left_in_its_place_is_not_followed(tmp_path):
+    path, elsewhere = tmp_path / "v.mp4", tmp_path / "otro.mp4"
+    path.write_bytes(MP4)
+    media = imported(path)
+    path.rename(elsewhere)  # mismo tamaño y fecha, pero ya no está en su sitio
+    try:
+        path.symlink_to(elsewhere)
+    except OSError as error:  # en Windows hace falta el permiso o el modo desarrollador
+        pytest.skip(f"este usuario no puede crear enlaces simbólicos: {error}")
+    assert changed(media) is ErrorCode.SOURCE_CHANGED
 
 
 @pytest.mark.media

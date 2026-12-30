@@ -1,4 +1,4 @@
-# VideoScriptio · Guía de uso (versión 0.2.1)
+# VideoScriptio · Guía de uso (versión 0.2.2)
 
 VideoScriptio convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
 lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
@@ -44,6 +44,11 @@ descomprimida. Funciona igual.
 2. Al abrirlo, tus preferencias, tema y modelos pasan de `%LOCALAPPDATA%\ThunderCup` a `%LOCALAPPDATA%\VideoScriptio`, sin volver a descargar.
 3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
 4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
+
+**Qué cambió en la 0.2.2:** si al **Reintentar** el texto se transcribe de nuevo, tus correcciones
+se conservan en las frases que no cambian y las demás se muestran al terminar, para copiarlas; avisa
+si el video cambió en el disco después de importarlo, en vez de procesar otro sin decir nada; y una
+frase que se repite con pausas ya no se toma por un error del reconocimiento.
 
 **Qué cambió en la 0.2.1:** pregunta antes de perder un trabajo sin exportar; **Reintentar** conserva
 lo que hiciste en Revisar; exporta videos largos a PDF usando mucha menos memoria; al mejorar la
@@ -121,9 +126,12 @@ sin otro trabajo pesado; puedes cancelar cuando quieras.
 Verás el avance. Puedes pulsar **Cancelar** cuando quieras; lo que ya se alcanzó a obtener se
 conserva. Si algo falla, **Reintentar** repite solo lo que no terminó y conserva lo que hiciste en
 Revisar: tus correcciones, qué capturas dejaste marcadas y las que agregaste a mano. Si hay que
-transcribir de nuevo y habías corregido texto, pregunta antes, porque el texto nuevo reemplaza tus
-correcciones. Si ese reintento falla o lo cancelas antes de avanzar tanto como el anterior, se queda
-el texto que tenías, con tus correcciones. Al terminar, VideoScriptio te lleva a revisar lo obtenido.
+transcribir de nuevo y habías corregido texto, pregunta antes. Cada corrección pasa al texto nuevo
+solo si su frase sale igual, con el mismo comienzo, el mismo final y las mismas palabras. Las demás
+aparecen al terminar en un cuadro, con su minuto y lo que escribiste: pulsa **Copiar** y pégalas
+donde quieras antes de cerrarlo, porque después no se pueden recuperar. Si ese reintento falla o lo
+cancelas antes de avanzar tanto como el anterior, se queda el texto que tenías, con tus
+correcciones. Al terminar, VideoScriptio te lleva a revisar lo obtenido.
 
 ### 4. Revisar
 
@@ -253,8 +261,9 @@ no funciona con direcciones web.
   ignorarla. No borra copias anteriores, y el texto sigue en el portapapeles hasta que copies otra
   cosa. Se comprobó en Windows 11, con el historial encendido, que Win+V no lista la copia; la
   sincronización entre dos equipos no se ha probado.
-- Solo el botón **Copiar para una IA** marca la copia. Seleccionar texto en el programa y usar
-  Ctrl+C es una copia corriente.
+- Marcan la copia el botón **Copiar para una IA** y el cuadro de correcciones que aparece al
+  reintentar (su botón **Copiar** y Ctrl+C dentro de él). Seleccionar texto en otra parte del
+  programa y usar Ctrl+C es una copia corriente.
 - El encabezado para una IA no impide que otra IA obedezca algo que se diga en el video.
 
 **Resultados**
@@ -269,8 +278,9 @@ no funciona con direcciones web.
 **No perder trabajo**
 
 - No guarda proyectos: lo que no exportes se pierde al cerrar, también si el programa se cae.
-- Si al **Reintentar** un texto nuevo reemplaza al anterior, tus correcciones no se traspasan. Puede
-  pasar aunque el reintento tampoco termine, si avanza tanto o más que el anterior.
+- Si al **Reintentar** un texto nuevo reemplaza al anterior, solo se traspasan las correcciones de
+  frases que salen idénticas. Puede pasar aunque el reintento tampoco termine, si avanza tanto o más
+  que el anterior. Las del cuadro se pierden al cerrarlo. **Procesar de nuevo** no traspasa ninguna.
 - Si el programa se cae mientras exporta, puede quedar en el destino una carpeta oculta o temporal
   que empieza con `.videoscriptio-`; puedes borrarla.
 

@@ -116,4 +116,6 @@ class FFprobeMediaProbe:
             origin_ms=round((_number(container.get("start_time")) or 0) * 1000),
             video_codec=str(video.get("codec_name", "")),
             audio_codec=str(audio.get("codec_name", "")) if audio else None,
+            size=source.size,
+            modified_ns=source.modified_ns,
         )

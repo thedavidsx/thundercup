@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Signal
 from videoscriptio.application.captures.add_capture import AddCapture
 from videoscriptio.application.exports.ai_text import build_ai_text
 from videoscriptio.application.synchronization.cancellation import CancellationSource
-from videoscriptio.application.synchronization.review import Review
+from videoscriptio.application.synchronization.review import Review, describe_lost
 from videoscriptio.application.video.read_waveform import ReadWaveform
 from videoscriptio.domain.captures import Capture
 from videoscriptio.domain.errors import ErrorCode
@@ -88,6 +88,12 @@ class ReviewViewModel(QObject):
         """El texto de Revisar, con las correcciones, en párrafos con el tiempo al comienzo."""
         media = self._session.media
         return build_ai_text(self.review.segments, media.duration_ms if media else 0)
+
+    @property
+    def lost_text(self) -> str:
+        """Las correcciones que no calzaron al transcribir de nuevo. Vacío si no hay."""
+        media = self._session.media
+        return describe_lost(self.review.lost, media.duration_ms if media else 0)
 
     def thumbnail_path(self, capture: Capture) -> str:
         workspace = self._processing.workspace
