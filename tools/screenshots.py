@@ -10,6 +10,7 @@ uv run python tools/screenshots.py --confirmaciones CARPETA     (avisos antes de
 uv run python tools/screenshots.py --onedrive CARPETA           (Destino dentro y fuera de OneDrive)
 uv run python tools/screenshots.py --reintento CARPETA          (Reintentar sin perder lo hecho)
 uv run python tools/screenshots.py --correcciones CARPETA       (pregunta y cuadro final, 911 × 512)
+uv run python tools/screenshots.py --metodos CARPETA            (Configurar con cada método elegido)
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QMenu, QMessageBox, QWidget
 
 from videoscriptio.application.exports.document import ExportFormat
@@ -495,6 +497,31 @@ def lost_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     window.themes.commit("light")
 
 
+def method_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Configurar con cada método elegido en la lista real, como lo hace la persona."""
+    window.resize(1440, 960)
+    window.configure.output_dir = neutral
+    window.show_stage(1)
+    combo = window.configure_page.method
+    for text, name in (
+        ("Intervalo", "intervalo"),
+        ("Cambio visual", "cambio-visual"),
+        ("Manual", "manual"),
+        ("Híbrido", "hibrido"),
+    ):
+        combo.showPopup()
+        view = combo.view()
+        view.setCurrentIndex(view.model().index(combo.findText(text), 0))
+        QTest.keyClick(view, Qt.Key.Key_Return)
+        if combo.currentText() != text:
+            raise SystemExit(f"la lista no quedó en {text}")
+        settle(500)  # las filas cambian el alto de la página: recién después se baja al final
+        bar = window.configure_page.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        settle(200)
+        shoot(window, output / f"configurar-{name}.png")
+
+
 def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     """Las cuatro imágenes que enlaza el README, a 1440 × 960."""
     window.resize(1440, 960)
@@ -589,6 +616,7 @@ def main() -> None:
         "--onedrive": onedrive_screens,
         "--reintento": retry_screens,
         "--correcciones": lost_screens,
+        "--metodos": method_screens,
     }.get(sys.argv[1])
     QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
     if sys.argv[1] == "--demo" or batch:

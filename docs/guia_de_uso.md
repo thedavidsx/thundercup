@@ -1,4 +1,4 @@
-# VideoScriptio · Guía de uso (versión 0.2.2)
+# VideoScriptio · Guía de uso (versión 0.2.3)
 
 VideoScriptio convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
 lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
@@ -44,6 +44,9 @@ descomprimida. Funciona igual.
 2. Al abrirlo, tus preferencias, tema y modelos pasan de `%LOCALAPPDATA%\ThunderCup` a `%LOCALAPPDATA%\VideoScriptio`, sin volver a descargar.
 3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
 4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
+
+**Qué cambió en la 0.2.3:** elegir una opción en la lista **Método** de Configurar ya no hace fallar
+las capturas con «Ocurrió un error inesperado».
 
 **Qué cambió en la 0.2.2:** si al **Reintentar** el texto se transcribe de nuevo, tus correcciones
 se conservan en las frases que no cambian y las demás se muestran al terminar, para copiarlas; avisa
