@@ -70,7 +70,7 @@ def tiny_spec(key):
 
 
 class LocalDownloader:
-    def fetch(self, url, consume):
+    def fetch(self, url, consume, offset=0, restart=lambda: None):
         consume(FILES[url.rsplit("/", 1)[-1]])
 
 

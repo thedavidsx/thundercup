@@ -19,6 +19,8 @@ MESSAGES: dict[E, str] = {
     E.MEDIA_LIMIT_EXCEEDED: "El video supera el tamaño o la duración que se puede procesar.",
     E.FRAME_UNAVAILABLE: "No se pudo obtener la imagen de ese instante.",
     E.ENGINE_MISSING: "Falta FFmpeg. Instálalo como indica la guía y vuelve a abrir VideoScriptio.",
+    E.ENGINE_FOLDER_INVALID: "La carpeta indicada en la variable VIDEOSCRIPTIO_FFMPEG_DIR no "
+    "tiene ffmpeg y ffprobe. Corrígela o borra la variable y vuelve a abrir VideoScriptio.",
     E.ENGINE_FAILED: "FFmpeg no pudo completar la operación.",
     E.ENGINE_TIMEOUT: "La operación tardó demasiado y se detuvo.",
     E.DESTINATION_EXISTS: "Ya hay demasiados archivos con ese nombre. Elige otro.",
@@ -31,9 +33,16 @@ MESSAGES: dict[E, str] = {
     E.MODEL_INVALID: "Esa carpeta no contiene un modelo de faster-whisper completo. Debe tener "
     "model.bin, config.json, tokenizer.json, el vocabulario y, en los modelos grandes, "
     "preprocessor_config.json.",
-    E.DOWNLOAD_FAILED: "No se pudo descargar el modelo. Revisa la conexión y reintenta. "
-    "Mientras tanto puedes extraer capturas.",
-    E.DOWNLOAD_CORRUPT: "La descarga no coincide con el modelo esperado y se descartó. "
+    E.DOWNLOAD_FAILED: "No se pudo descargar el modelo. Puedes reintentar o usar uno de tu "
+    "equipo. Mientras tanto puedes extraer capturas.",
+    E.DOWNLOAD_OFFLINE: "No hay conexión con el sitio del modelo, o se cortó. Revisa la red y "
+    "reintenta: lo que alcanzó a bajar se conserva.",
+    E.DOWNLOAD_CERTIFICATE: "Se rechazó el certificado de seguridad del sitio y la descarga se "
+    "detuvo. Revisa la fecha del equipo, o si tu red o tu antivirus revisan las conexiones "
+    "cifradas.",
+    E.DOWNLOAD_HTTP: "El sitio del modelo respondió con un error {status}. Reintenta más tarde "
+    "o usa un modelo de tu equipo.",
+    E.DOWNLOAD_CORRUPT: "Un archivo descargado no coincide con el modelo esperado y se descartó. "
     "Puedes reintentar o seguir con capturas.",
     E.AUDIO_UNREADABLE: "No se pudo leer el audio del video.",
     E.TRANSCRIPTION_FAILED: "El motor de voz se detuvo antes de terminar.",
@@ -50,5 +59,16 @@ MESSAGES: dict[E, str] = {
 }
 
 
-def message(code: E) -> str:
-    return MESSAGES[code]
+def ignored_binaries(folder: str) -> str:
+    """Aviso de arranque: la carpeta de FFmpeg indicada no sirvió y se usa la del programa."""
+    return (
+        "La carpeta de FFmpeg indicada en la variable VIDEOSCRIPTIO_FFMPEG_DIR no sirve:\n\n"
+        f"{folder}\n\n"
+        "VideoScriptio usará el FFmpeg que trae incluido. Puedes borrar la variable o corregirla. "
+        "Este aviso no se repetirá para esa carpeta."
+    )
+
+
+def message(code: E, http_status: int | None = None) -> str:
+    """`http_status` completa el único mensaje que lo nombra."""
+    return MESSAGES[code].replace("{status}", str(http_status))

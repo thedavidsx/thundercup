@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
@@ -14,6 +14,8 @@ from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 class MediaBinaries:
     ffmpeg: Path
     ffprobe: Path
+    ignored: Path | None = None
+    """La carpeta configurada que no sirvió, cuando se usan los que vienen con el programa."""
 
 
 def _pair_in(directory: Path) -> MediaBinaries | None:
@@ -29,13 +31,16 @@ def locate_binaries(
 ) -> MediaBinaries:
     """Orden: carpeta configurada, la incluida con el programa y el PATH.
 
-    Si hay carpeta configurada, manda: no se busca en otra parte. El PATH se recorre a mano
-    porque `shutil.which` en Windows mira primero la carpeta actual.
+    Si hay carpeta configurada, manda: en el PATH no se busca. Si no sirve, solo la reemplaza lo
+    que trae el programa, y el resultado la informa en `ignored`. El PATH se recorre a mano porque
+    `shutil.which` en Windows mira primero la carpeta actual.
     """
     if configured is not None:
         found = _pair_in(configured) if configured.is_absolute() else None
+        if found is None and bundled is not None and (own := _pair_in(bundled)):
+            found = replace(own, ignored=configured)
         if found is None:
-            raise VideoScriptioError(ErrorCode.ENGINE_MISSING)
+            raise VideoScriptioError(ErrorCode.ENGINE_FOLDER_INVALID)
         return found
     if bundled is not None and (found := _pair_in(bundled)):
         return found

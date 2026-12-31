@@ -37,25 +37,21 @@ Trae cinco opciones de tema: según el sistema, claro, oscuro, azul noche y alto
 
 ![Etapa Revisar con el tema oscuro](docs/imagenes/revisar-oscuro.png)
 
-## Instalar
+## Usar en Windows
 
-Por ahora se ejecuta desde el código: no hay un paquete publicado. Está hecho y probado en
-Windows 11 de 64 bits. En PowerShell:
+Un solo archivo y tres pasos, sin Python, Git, FFmpeg, PowerShell ni permisos de administrador.
+Hecho y probado en Windows 11 de 64 bits. Todavía no hay una descarga publicada: el archivo lo
+entrega quien tenga el código (ver [Armar los paquetes](#armar-los-paquetes)).
 
-```powershell
-winget install Git.Git
-winget install astral-sh.uv
-winget install Gyan.FFmpeg
-```
+1. Haz doble clic en `VideoScriptio-<versión>-instalador.exe`. No está firmado: si Windows muestra
+   «Windows protegió su PC», pulsa **Más información** y **Ejecutar de todas formas**, solo si
+   sabes de dónde vino.
+2. Pulsa **Instalar**.
+3. Abre VideoScriptio desde el escritorio o el menú Inicio.
 
-Cierra y vuelve a abrir PowerShell. Luego, en la carpeta donde quieras guardarlo:
-
-```powershell
-git clone https://github.com/thedavidsx/videoscriptio.git
-cd videoscriptio
-uv sync
-uv run videoscriptio
-```
+Para actualizar, ejecuta el instalador nuevo con el programa cerrado. Para quitarlo, usa
+Configuración de Windows, en Aplicaciones. Si prefieres no instalar, descomprime
+`VideoScriptio-<versión>-win64.zip` y abre `VideoScriptio.exe`.
 
 La primera vez que transcribas, VideoScriptio te ofrece bajar un modelo de voz. Es lo único que usa
 internet, y solo si aceptas:
@@ -93,7 +89,26 @@ La [guía de uso](docs/guia_de_uso.md) explica cada opción y qué hacer si algo
 
 La lista completa está en la [guía de uso](docs/guia_de_uso.md#límites-conocidos).
 
-## Desarrollo
+## Desarrollar desde el código
+
+En PowerShell:
+
+```powershell
+winget install Git.Git
+winget install astral-sh.uv
+winget install Gyan.FFmpeg
+```
+
+Cierra y vuelve a abrir PowerShell. Luego, en la carpeta donde quieras guardarlo:
+
+```powershell
+git clone https://github.com/thedavidsx/videoscriptio.git
+cd videoscriptio
+uv sync
+uv run videoscriptio
+```
+
+Comprobaciones:
 
 ```sh
 uv run python tools/check.py            # todas las comprobaciones, igual que en CI
@@ -105,7 +120,8 @@ Revisa estilo, tipos, arquitectura, seguridad y pruebas. Las pruebas fabrican su
 hay material de personas en el repositorio.
 
 VideoScriptio busca FFmpeg en `VIDEOSCRIPTIO_FFMPEG_DIR` (carpeta absoluta), en la carpeta `bin`
-junto al ejecutable y en el `PATH`, en ese orden.
+junto al ejecutable y en el `PATH`, en ese orden. Si la carpeta de la variable no sirve, el
+ejecutable usa la suya y avisa; desde el código, donde no hay `bin`, no abre y nombra la variable.
 
 ```
 src/videoscriptio/
@@ -117,7 +133,12 @@ src/videoscriptio/
 tests/             unit, integration, architecture, security y e2e
 ```
 
-Para armar el ejecutable de Windows: `uv run python tools/build.py`.
+### Armar los paquetes
+
+`uv run python tools/build.py` deja en `dist/` el instalador y el ZIP, con su tamaño y SHA-256.
+Necesita [Inno Setup 6](https://jrsoftware.org/isinfo.php) (gratis para uso no comercial) y
+exactamente el FFmpeg anotado en `tools/build.py` (versión y SHA-256); con otro se detiene.
+`--probar` prueba el ZIP y `--probar-instalador` el instalador, sin tocar la instalación del equipo.
 
 | Documento | Contenido |
 |---|---|
@@ -138,6 +159,6 @@ request. No subas videos ni textos de personas reales.
 
 El código es [MIT](LICENSE): puedes usarlo, modificarlo y distribuirlo si conservas el aviso.
 
-Las bibliotecas y FFmpeg tienen sus propias licencias. El ejecutable que arma `tools/build.py`
-incluye componentes GPL, así que revisa el [inventario](docs/inventario.md) antes de entregarlo a
-otras personas.
+Las bibliotecas, FFmpeg e Inno Setup tienen sus propias licencias. Los paquetes que arma
+`tools/build.py` incluyen componentes GPL, así que revisa el [inventario](docs/inventario.md) antes
+de entregarlos a otras personas.

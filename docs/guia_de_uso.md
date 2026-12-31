@@ -1,4 +1,4 @@
-# VideoScriptio · Guía de uso (versión 0.2.3)
+# VideoScriptio · Guía de uso (versión 0.2.4)
 
 VideoScriptio convierte un video que ya tienes guardado en el computador en tres cosas: el texto de
 lo que se dice, imágenes de lo que se ve y documentos con todo junto (PDF, Markdown, TXT, SRT).
@@ -9,9 +9,9 @@ equipo. Lo que exportas sí puede salir de él: lee [Privacidad](#privacidad).
 ## Qué necesitas
 
 - Windows 10 u 11 de 64 bits. Fue probado en Windows 11.
-- Unos 2 GB libres mientras instalas (el ZIP, la carpeta descomprimida y la copia instalada; al
-  terminar puedes borrar las dos primeras) y espacio para el video que vas a trabajar. Mientras
-  procesa, VideoScriptio guarda archivos temporales y avisa si falta espacio.
+- Unos 2 GB libres mientras instalas o actualizas (el archivo que descargaste y, al actualizar, la
+  versión nueva junto a la anterior) y espacio para el video que vas a trabajar. Mientras procesa,
+  VideoScriptio guarda archivos temporales y avisa si falta espacio.
 - Para transcribir, un modelo de voz: el **preciso** (recomendado, 1,6 GB) o el **liviano**
   (486 MB). Se descarga una sola vez, y solo si tú lo aceptas. Es lo único que usa internet.
 - Idealmente 8 GB de memoria RAM o más. La transcripción usa varios gigas.
@@ -20,30 +20,59 @@ No necesitas instalar Python ni FFmpeg: vienen incluidos.
 
 ## Instalar
 
-Estos pasos son para el paquete en ZIP. No está publicado: lo arma quien tenga el código, con
-`tools/build.py`. Para ejecutarlo desde el código, sigue el README del repositorio.
+El paquete no está publicado: lo arma quien tenga el código, con `tools/build.py`. Para ejecutarlo
+desde el código, sigue el README del repositorio.
 
-1. Descomprime el archivo ZIP en cualquier carpeta (clic derecho, «Extraer todo»).
-2. Dentro de la carpeta, abre PowerShell con este comando, que no pide permisos de administrador:
+1. Haz doble clic en `VideoScriptio-0.2.4-instalador.exe`.
+2. Pulsa **Instalar**.
+3. Abre VideoScriptio desde el escritorio o el menú Inicio.
 
-       powershell -ExecutionPolicy Bypass -File instalar.ps1
+El instalador copia el programa a `%LOCALAPPDATA%\Programs\VideoScriptio`, en tu usuario. No pide
+permisos de administrador, no usa PowerShell y no cambia el `PATH` ni las políticas del equipo. No
+lo ejecutes como administrador.
 
-   Para hacerlo fácil: abre la carpeta en el Explorador, escribe `powershell` en la barra de
-   direcciones y pulsa Enter; luego pega el comando.
-3. Al terminar verás un acceso directo llamado VideoScriptio en el escritorio y en el menú Inicio.
+**Aviso de Windows.** Este programa no está firmado digitalmente, así que Windows puede mostrar
+«Windows protegió su PC». Si el paquete te lo entregó quien lo construyó, pulsa «Más información»
+y luego «Ejecutar de todas formas». Si no sabes de dónde vino, no lo abras.
 
-El instalador copia el programa a `%LOCALAPPDATA%\Programs\VideoScriptio`, en tu usuario. No toca
-nada del sistema ni de otros usuarios. No lo ejecutes como administrador.
+### Sin instalar, con el ZIP
 
-Si prefieres no instalar, también puedes abrir `VideoScriptio.exe` directamente desde la carpeta
-descomprimida. Funciona igual.
+Descomprime `VideoScriptio-0.2.4-win64.zip` (clic derecho, «Extraer todo») y abre
+`VideoScriptio.exe` desde esa carpeta. Extrae la carpeta completa: no abras el programa desde
+dentro del ZIP.
+
+El ZIP trae también `instalar.ps1`, que instala en el mismo lugar que el instalador. En su carpeta,
+abre PowerShell (escribe `powershell` en la barra de direcciones del Explorador y pulsa Enter) y
+ejecuta:
+
+    powershell -ExecutionPolicy Bypass -File instalar.ps1
+
+No está firmado: en un equipo que exige scripts firmados no corre. Usa el instalador o el ZIP.
+
+### Actualizar
+
+Cierra VideoScriptio y ejecuta el instalador de la versión nueva; sirve también si instalaste con
+`instalar.ps1`. La versión nueva se copia al lado y solo al final reemplaza a la anterior:
+
+- Si VideoScriptio está abierto, el instalador lo dice, no lo cierra y no cambia nada.
+- Si la actualización se corta a mitad, sigue funcionando la versión anterior. Vuelve a ejecutar el
+  instalador. Solo si el corte cae justo en el instante del reemplazo quedas sin programa hasta que
+  lo ejecutes de nuevo.
+
+Tus preferencias, modelos y documentos no se tocan.
 
 ### Si venías de ThunderCup
 
-1. Cierra ThunderCup e instala como arriba: queda VideoScriptio y, comprobada la copia, se quita ThunderCup.
+1. Cierra ThunderCup e instala con `instalar.ps1` del ZIP: queda VideoScriptio y, comprobada la
+   copia, se quita ThunderCup. El instalador `.exe` no quita ThunderCup.
 2. Al abrirlo, tus preferencias, tema y modelos pasan de `%LOCALAPPDATA%\ThunderCup` a `%LOCALAPPDATA%\VideoScriptio`, sin volver a descargar.
 3. Lo ya exportado sigue en `Documentos\ThunderCup`; lo nuevo va a `Documentos\VideoScriptio`, salvo que hayas elegido otra carpeta.
 4. Si sale un aviso sobre tus datos, no se cambió nada: cierra ThunderCup y reintenta; si esa carpeta es un enlace, renómbralo a `VideoScriptio`.
+
+**Qué cambió en la 0.2.4:** se instala con un solo archivo; una actualización que falla o se corta
+deja la versión anterior; una variable `VIDEOSCRIPTIO_FFMPEG_DIR` que apunta a una carpeta que ya
+no existe no impide abrir el programa; y la descarga del modelo se retoma donde se cortó y dice por
+qué falló.
 
 **Qué cambió en la 0.2.3:** elegir una opción en la lista **Método** de Configurar ya no hace fallar
 las capturas con «Ocurrió un error inesperado».
@@ -63,10 +92,6 @@ transcripción sale en frases completas y con puntuación, también en videos la
 **Nombres y palabras del video**; **Copiar para una IA**; el minuto al inicio de cada frase en los
 documentos; cinco **temas**; la ventana se ajusta a la pantalla y recuerda su tamaño; y el sonido
 sigue la salida de audio de Windows.
-
-**Aviso de Windows.** Este programa no está firmado digitalmente, así que Windows puede mostrar
-«Windows protegió su PC». Si el paquete te lo entregó quien lo construyó, pulsa «Más información»
-y luego «Ejecutar de todas formas». Si no sabes de dónde vino, no lo abras.
 
 ## Usarlo, paso a paso
 
@@ -88,6 +113,9 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
     ocupa menos. Al elegir una se te muestra el nombre, el tamaño, de dónde viene y dónde se
     guardará, y solo baja si pulsas **Descargar**. Si ya tienes los dos, **Usar este** cambia de uno
     a otro. La fila dice cuál modelo queda en uso.
+  - Si la descarga falla, la pantalla dice por qué: sin conexión, certificado rechazado, un error
+    del sitio (con su número) o falta de espacio. **Reintentar** conserva lo que ya se bajó y sigue
+    desde donde se cortó. **Cancelar descarga**, o cerrar la ventana mientras baja, borra lo bajado.
   - Si ya tienes un modelo compatible en el equipo, usa **Usar uno de mi equipo** y elige su
     archivo `model.bin`; se usa la carpeta que lo contiene. Si le falta algo, la pantalla dice qué.
   - **Nombres y palabras del video** (opcional): escribe nombres propios o siglas separados por
@@ -225,20 +253,31 @@ Para llegar a `%LOCALAPPDATA%`, pega ese nombre en la barra de direcciones del E
 
 ## Desinstalar
 
-En PowerShell, desde la carpeta descomprimida (o desde la carpeta instalada):
+Si usaste el instalador: abre Configuración de Windows, **Aplicaciones**, **Aplicaciones
+instaladas**, busca VideoScriptio y pulsa **Desinstalar**. Con el programa abierto, lo dice y no
+borra nada.
+
+Si usaste `instalar.ps1`, en PowerShell, desde la carpeta descomprimida (o la instalada):
 
     powershell -ExecutionPolicy Bypass -File instalar.ps1 -Quitar
 
-Esto borra el programa y los dos accesos directos. **No** borra tus modelos de voz ni tus
-documentos exportados. Si también quieres borrarlos, hazlo tú: `%LOCALAPPDATA%\VideoScriptio` y la
+Las dos formas borran el programa y los dos accesos directos. **No** borran tus modelos de voz ni
+tus documentos exportados. Si también quieres borrarlos, hazlo tú: `%LOCALAPPDATA%\VideoScriptio` y la
 carpeta de destino.
 
 ## Si algo no anda
 
 - **«Falta FFmpeg»**: la carpeta `bin`, junto a `VideoScriptio.exe`, debe tener `ffmpeg.exe` y
-  `ffprobe.exe`. Si la borraste, vuelve a descomprimir el ZIP.
+  `ffprobe.exe`. Si la borraste, vuelve a instalar o a descomprimir el ZIP.
+- **Aviso sobre `VIDEOSCRIPTIO_FFMPEG_DIR`**: esa variable de entorno, que suele quedar de una
+  instalación desde el código, apunta a una carpeta sin FFmpeg. El programa usa el que trae y lo
+  avisa una sola vez por carpeta. Para borrarla, busca «variables de entorno» en el menú Inicio.
 - **«Falta el modelo de voz»**: descarga uno o elige uno de tu equipo, como se explica arriba. O
   desmarca la transcripción y saca solo capturas.
+- **La descarga del modelo no termina**: revisa la conexión y pulsa **Reintentar**; no parte de
+  cero. Si dice que se rechazó el certificado, revisa la fecha del equipo y si tu red o tu
+  antivirus revisan las conexiones cifradas. VideoScriptio no permite saltarse esa comprobación. En
+  cualquier caso puedes usar un modelo que ya tengas con **Usar uno de mi equipo**.
 - **«El contenido no corresponde a un video…»**: el archivo no es un MP4, MOV, MKV o WebM de
   verdad, aunque su nombre lo diga.
 - **«Este equipo no puede reproducirlo»**: igual puedes extraer texto e imágenes; solo falla la
@@ -289,11 +328,11 @@ no funciona con direcciones web.
 
 **Distribución**
 
-- El paquete no está firmado ni publicado, y se ha probado solo en el equipo donde se arma: no en
-  un usuario estándar ni en un equipo sin herramientas de desarrollo.
+- El instalador y el ZIP no están firmados ni publicados, y se han probado solo en el equipo donde
+  se arman: no en un usuario estándar ni en un equipo sin herramientas de desarrollo.
 
 ## Una nota sobre licencias
 
-El paquete incluye FFmpeg, y la compilación usada tiene licencia GPL. Este paquete está pensado
-para uso propio. Si lo vas a entregar a otras personas, hay que revisar antes esa licencia y las
+El paquete incluye FFmpeg, y la compilación usada tiene licencia GPL; el instalador se hace con
+Inno Setup, gratis para uso no comercial. Este paquete está pensado para uso propio. Si lo vas a entregar a otras personas, hay que revisar antes esa licencia y las
 de los demás componentes, que están en `Inventario.md`.

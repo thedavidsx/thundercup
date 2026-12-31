@@ -30,8 +30,16 @@ class JobJournal(Protocol):
     """Deja constancia de un trabajo. Solo admite identificadores opacos, nunca texto ni rutas."""
 
     def record(
-        self, event: str, *, job: str = "", code: str = "", elapsed_ms: int | None = None
-    ) -> None: ...
+        self,
+        event: str,
+        *,
+        job: str = "",
+        code: str = "",
+        elapsed_ms: int | None = None,
+        http: int | None = None,
+    ) -> None:
+        """`http` es el número con que respondió un servidor."""
+        ...
 
     def failure(self, error: BaseException, *, job: str = "") -> None:
         """Una falla no prevista: tipo, módulo y línea. Nunca su mensaje."""

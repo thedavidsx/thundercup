@@ -1,7 +1,7 @@
 """Errores que la aplicación sabe tratar.
 
-Llevan un código estable y nunca el contenido ni la ruta del usuario: el código es lo
-único que se registra y la vista decide el texto que muestra.
+Llevan un código estable y nunca el contenido ni la ruta del usuario: se registra el código (y el
+número con que respondió un servidor, si la falla fue esa) y la vista decide el texto que muestra.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ class ErrorCode(StrEnum):
     MEDIA_LIMIT_EXCEEDED = "media_limit_exceeded"
     FRAME_UNAVAILABLE = "frame_unavailable"
     ENGINE_MISSING = "engine_missing"
+    ENGINE_FOLDER_INVALID = "engine_folder_invalid"
     ENGINE_FAILED = "engine_failed"
     ENGINE_TIMEOUT = "engine_timeout"
     DESTINATION_EXISTS = "destination_exists"
@@ -32,6 +33,9 @@ class ErrorCode(StrEnum):
     MODEL_MISSING = "model_missing"
     MODEL_INVALID = "model_invalid"
     DOWNLOAD_FAILED = "download_failed"
+    DOWNLOAD_OFFLINE = "download_offline"
+    DOWNLOAD_CERTIFICATE = "download_certificate"
+    DOWNLOAD_HTTP = "download_http"
     DOWNLOAD_CORRUPT = "download_corrupt"
     AUDIO_UNREADABLE = "audio_unreadable"
     TRANSCRIPTION_FAILED = "transcription_failed"
@@ -44,6 +48,8 @@ class ErrorCode(StrEnum):
 
 
 class VideoScriptioError(Exception):
-    def __init__(self, code: ErrorCode) -> None:
+    def __init__(self, code: ErrorCode, http_status: int | None = None) -> None:
+        """`http_status`: el número con que respondió un servidor, si la falla fue esa."""
         super().__init__(code.value)
         self.code = code
+        self.http_status = http_status

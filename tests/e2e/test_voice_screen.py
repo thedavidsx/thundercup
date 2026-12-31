@@ -9,6 +9,7 @@ from videoscriptio.application.exports.ai_text import AI_HEADER
 from videoscriptio.application.ports.transcription import InstalledModel
 from videoscriptio.application.synchronization.process_video import ProcessVideo
 from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 from videoscriptio.domain.options import CaptureMethod
 from videoscriptio.domain.segments import RawSegment
 from videoscriptio.domain.voice_prompt import MAX_NAMES_CHARS
@@ -156,6 +157,33 @@ def test_the_model_buttons_are_disabled_while_one_downloads(window):
     assert buttons and not any(b.isEnabled() for b in buttons)
     assert page.model_bar.isVisibleTo(page) and page.model_cancel.isVisibleTo(page)
     assert not page.model_folder.isVisibleTo(page)
+
+
+class Unreachable:
+    """El sitio del modelo responde con un error. Cuenta cuántas veces se lo intentó."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def fetch(self, url, consume, offset=0, restart=lambda: None):
+        self.calls += 1
+        raise VideoScriptioError(ErrorCode.DOWNLOAD_HTTP, 502)
+
+
+def test_a_failed_download_offers_retry_and_a_model_of_my_own(window, qtbot):
+    page, model = window.configure_page, window.configure.model
+    server = model._models._models._downloader = Unreachable()
+    assert not page.model_retry.isVisibleTo(page)
+    model.install("small")
+    qtbot.waitUntil(lambda: not model.downloading, timeout=5000)
+    assert "502" in page.model_error.text()
+    assert page.model_retry.text() == "Reintentar"
+    assert page.model_retry.isVisibleTo(page) and page.model_folder.isVisibleTo(page)
+    assert page.model_folder.text() == "Usar uno de mi equipo"
+    page.model_retry.click()
+    assert model.downloading == "small" and not page.model_retry.isVisibleTo(page)
+    qtbot.waitUntil(lambda: not model.downloading, timeout=5000)
+    assert server.calls == 2 and page.model_retry.isVisibleTo(page)
 
 
 # --- copiar para una IA
