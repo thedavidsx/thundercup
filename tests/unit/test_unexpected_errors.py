@@ -95,6 +95,7 @@ class Workspaces:
 
 class UseCases:
     workspaces = Workspaces()
+    ignored_binaries = None
 
 settings = replace(startup.load_settings(), data_dir=Path(sys.argv[1]))
 startup.load_settings = lambda: settings

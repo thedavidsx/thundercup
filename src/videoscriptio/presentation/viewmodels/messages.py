@@ -19,6 +19,8 @@ MESSAGES: dict[E, str] = {
     E.MEDIA_LIMIT_EXCEEDED: "El video supera el tamaño o la duración que se puede procesar.",
     E.FRAME_UNAVAILABLE: "No se pudo obtener la imagen de ese instante.",
     E.ENGINE_MISSING: "Falta FFmpeg. Instálalo como indica la guía y vuelve a abrir VideoScriptio.",
+    E.ENGINE_FOLDER_INVALID: "La carpeta indicada en la variable VIDEOSCRIPTIO_FFMPEG_DIR no "
+    "tiene ffmpeg y ffprobe. Corrígela o borra la variable y vuelve a abrir VideoScriptio.",
     E.ENGINE_FAILED: "FFmpeg no pudo completar la operación.",
     E.ENGINE_TIMEOUT: "La operación tardó demasiado y se detuvo.",
     E.DESTINATION_EXISTS: "Ya hay demasiados archivos con ese nombre. Elige otro.",
@@ -55,6 +57,16 @@ MESSAGES: dict[E, str] = {
     "traer tus datos.",
     E.UNEXPECTED: "Ocurrió un error inesperado. Puedes intentarlo de nuevo.",
 }
+
+
+def ignored_binaries(folder: str) -> str:
+    """Aviso de arranque: la carpeta de FFmpeg indicada no sirvió y se usa la del programa."""
+    return (
+        "La carpeta de FFmpeg indicada en la variable VIDEOSCRIPTIO_FFMPEG_DIR no sirve:\n\n"
+        f"{folder}\n\n"
+        "VideoScriptio usará el FFmpeg que trae incluido. Puedes borrar la variable o corregirla. "
+        "Este aviso no se repetirá para esa carpeta."
+    )
 
 
 def message(code: E, http_status: int | None = None) -> str:

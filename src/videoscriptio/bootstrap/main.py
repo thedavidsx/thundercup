@@ -4,11 +4,15 @@ import sys
 from importlib.resources import files
 from types import TracebackType
 
-from PySide6.QtCore import QLoggingCategory
+from PySide6.QtCore import QLoggingCategory, Qt
 from PySide6.QtGui import QFont, QIcon
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from videoscriptio.bootstrap.composition import build_use_cases, build_window
+from videoscriptio.bootstrap.composition import (
+    build_use_cases,
+    build_window,
+    ignored_binaries_notice,
+)
 from videoscriptio.bootstrap.settings import load_settings
 from videoscriptio.domain.errors import VideoScriptioError
 from videoscriptio.infrastructure.filesystem.migration import migrate_data_folder
@@ -56,6 +60,16 @@ def record_unhandled(
     record_failure(error.with_traceback(trace))
 
 
+def show_notice(parent: QWidget, text: str) -> QMessageBox:
+    """Un aviso que no detiene el arranque. Como texto plano: la ruta viene del entorno."""
+    box = QMessageBox(QMessageBox.Icon.Information, "VideoScriptio", "", parent=parent)
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    box.setText(text)
+    box.addButton("Aceptar", QMessageBox.ButtonRole.AcceptRole)
+    box.open()
+    return box
+
+
 def main() -> int:
     sys.excepthook = record_unhandled
     set_windows_app_id()
@@ -73,6 +87,8 @@ def main() -> int:
         QMessageBox.critical(None, "VideoScriptio", message(error.code))
         return 1
     window.show_placed()
+    if notice := ignored_binaries_notice(use_cases, settings):
+        show_notice(window, notice)
     return app.exec()
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
@@ -27,6 +28,7 @@ from videoscriptio.infrastructure.filesystem.output_folder import DestinationFol
 from videoscriptio.infrastructure.filesystem.preferences import (
     JsonPreferences,
     RememberedFolder,
+    RememberedIgnoredFolder,
     RememberedTheme,
     RememberedWindow,
 )
@@ -49,6 +51,7 @@ from videoscriptio.presentation.themes.theme import Theme
 from videoscriptio.presentation.viewmodels.background import BackgroundTasks
 from videoscriptio.presentation.viewmodels.configure import ConfigureViewModel
 from videoscriptio.presentation.viewmodels.export import ExportViewModel
+from videoscriptio.presentation.viewmodels.messages import ignored_binaries
 from videoscriptio.presentation.viewmodels.processing import ProcessingViewModel
 from videoscriptio.presentation.viewmodels.review import ReviewViewModel
 from videoscriptio.presentation.viewmodels.session import SessionViewModel
@@ -66,10 +69,23 @@ class UseCases:
     add_capture: AddCapture
     read_waveform: ReadWaveform
     export_document: ExportDocumentUseCase
+    ignored_binaries: Path | None = None
 
 
 def _preferences(settings: Settings) -> JsonPreferences:
     return JsonPreferences(settings.data_dir / "preferencias.json")
+
+
+def ignored_binaries_notice(use_cases: UseCases, settings: Settings) -> str:
+    """El aviso de que no se usó la carpeta de FFmpeg indicada, una sola vez por carpeta."""
+    if use_cases.ignored_binaries is None:
+        return ""
+    folder = str(use_cases.ignored_binaries)
+    memory = RememberedIgnoredFolder(_preferences(settings))
+    if memory.recall() == folder:
+        return ""
+    memory.remember(folder)
+    return ignored_binaries(folder)
 
 
 def build_use_cases(settings: Settings) -> UseCases:
@@ -117,6 +133,7 @@ def build_use_cases(settings: Settings) -> UseCases:
             DestinationFolder(),
             LoggingJournal(),
         ),
+        ignored_binaries=binaries.ignored,
     )
 
 

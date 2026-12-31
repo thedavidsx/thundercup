@@ -6,6 +6,9 @@ Instala VideoScriptio solo para tu usuario, o lo quita con -Quitar. No necesita 
 Copia esta carpeta a %LOCALAPPDATA%\Programs\VideoScriptio y crea los accesos en el escritorio y en
 el menú Inicio. Con -Quitar borra esa carpeta y los dos accesos.
 
+La copia nueva se arma aparte y se comprueba antes de reemplazar a la instalada: si algo falla o se
+corta a mitad, sigue la versión anterior.
+
 Si en el mismo lugar estaba instalado ThunderCup, que es el nombre anterior, lo quita junto con sus
 accesos, y solo después de comprobar que la copia nueva quedó completa.
 
@@ -33,7 +36,11 @@ $programa = 'VideoScriptio.exe'
 $voz = 'videoscriptio-voz.exe'
 $acceso = 'VideoScriptio.lnk'
 $origen = $PSScriptRoot
-$Destino = [IO.Path]::GetFullPath($Destino)
+$Destino = [IO.Path]::GetFullPath($Destino).TrimEnd('\')
+# Junto al destino, en el mismo disco: cambiar de nombre una carpeta ocurre entero o no ocurre.
+$nueva = "$Destino.nuevo"
+$apartada = "$Destino.anterior"
+$marca = '.videoscriptio-copia'
 
 function Test-Elevado {
     $actual = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -62,12 +69,36 @@ function Get-Huella([string]$archivo) {
     finally { $flujo.Dispose(); $sha.Dispose() }
 }
 
+function Test-Enlace([string]$carpeta) {
+    [bool]((Get-Item -LiteralPath $carpeta -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)
+}
+
+# Solo se borra lo que dejó un instalador: una copia marcada, una instalación o una carpeta vacía.
+function Remove-Resto([string]$carpeta) {
+    if (-not (Test-Path -LiteralPath $carpeta)) { return }
+    $propia = -not (Test-Enlace $carpeta) -and (
+        (Test-Path -LiteralPath (Join-Path $carpeta $marca)) -or
+        (Test-Instalacion $carpeta $programa $voz) -or
+        -not (Get-ChildItem -LiteralPath $carpeta -Force))
+    if (-not $propia) {
+        throw "No se cambió nada: '$carpeta' no la dejó este instalador. Muévela y vuelve a intentar."
+    }
+    Remove-Item -LiteralPath $carpeta -Recurse -Force
+}
+
+# Si el instalador de un archivo se corta, deja su desinstalador con el registro (.dat) vacío.
+function Test-DesinstaladorCortado([string]$archivo) {
+    $registro = [IO.Path]::ChangeExtension($archivo, '.dat')
+    (Test-Path -LiteralPath $registro -PathType Leaf) -and
+    (Get-Item -LiteralPath $registro -Force).Length -eq 0
+}
+
 # Cada archivo del paquete tiene que haber llegado entero.
 function Confirm-Copia {
     $raiz = (Get-Item -LiteralPath $origen).FullName.TrimEnd('\')
     foreach ($archivo in Get-ChildItem -LiteralPath $raiz -Recurse -File -Force) {
         $relativo = $archivo.FullName.Substring($raiz.Length + 1)
-        $copia = Join-Path $Destino $relativo
+        $copia = Join-Path $nueva $relativo
         if (-not (Test-Path -LiteralPath $copia -PathType Leaf) -or
             (Get-Huella $copia) -ne (Get-Huella $archivo.FullName)) {
             throw "La copia quedó incompleta: falta o cambió '$relativo'."
@@ -119,7 +150,16 @@ if ($Quitar) {
         if (-not (Test-Instalacion $Destino $programa $voz)) {
             throw "No se borró nada: '$Destino' no parece una instalación de VideoScriptio."
         }
+        $desinstaladores = @(Get-ChildItem -LiteralPath $Destino -Filter 'unins*.exe' -File |
+            Where-Object { -not (Test-DesinstaladorCortado $_.FullName) })
+        if ($desinstaladores.Count) {
+            throw ('No se borró nada: esta instalación se hizo con el instalador. Desinstala ' +
+                'VideoScriptio desde Windows, en Aplicaciones instaladas.')
+        }
         Remove-Item -LiteralPath $Destino -Recurse -Force
+    }
+    foreach ($resto in @($nueva, $apartada)) {
+        try { Remove-Resto $resto } catch { Write-Warning $_.Exception.Message }
     }
     Remove-Accesos
     Write-Host 'VideoScriptio se quitó de este usuario.'
@@ -131,34 +171,77 @@ if (-not (Test-Instalacion $origen $programa $voz)) {
     throw ('Ejecuta instalar.ps1 desde la carpeta descomprimida de VideoScriptio, ' +
         'junto a VideoScriptio.exe.')
 }
-if ($Destino -eq [IO.Path]::GetFullPath($origen).TrimEnd('\')) {
+if (@($Destino, $nueva, $apartada) -contains [IO.Path]::GetFullPath($origen).TrimEnd('\')) {
     throw 'VideoScriptio ya está en esa carpeta; elige otro destino.'
+}
+if ((Test-Path -LiteralPath $Destino) -and (Test-Enlace $Destino)) {
+    throw "No se instaló: '$Destino' es un enlace a otro lugar y no se sigue."
+}
+# Un corte entre los dos cambios de nombre deja la versión anterior apartada: vuelve a su lugar.
+if (-not (Test-Path -LiteralPath $Destino) -and (Test-Instalacion $apartada $programa $voz)) {
+    Rename-Item -LiteralPath $apartada -NewName (Split-Path -Leaf $Destino)
 }
 if ((Test-Path -LiteralPath $Destino) -and -not (Test-Instalacion $Destino $programa $voz)) {
     throw "No se instaló: '$Destino' existe y no es una instalación de VideoScriptio."
 }
 
-# Reinstalar reemplaza solo la carpeta del programa; los datos del usuario viven en otro lugar.
-if (Test-Path -LiteralPath $Destino) { Remove-Item -LiteralPath $Destino -Recurse -Force }
-try {
-    New-Item -ItemType Directory -Path $Destino -Force | Out-Null
-    Copy-Item -Path (Join-Path $origen '*') -Destination $Destino -Recurse -Force
-    Confirm-Copia
-} catch {
-    # Una copia a medias no sirve y además impediría volver a intentarlo.
-    Remove-Item -LiteralPath $Destino -Recurse -Force -ErrorAction SilentlyContinue
-    throw
+function New-Accesos {
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($carpeta in @($Escritorio, $MenuInicio)) {
+        New-Item -ItemType Directory -Path $carpeta -Force | Out-Null
+        $enlace = $shell.CreateShortcut((Join-Path $carpeta $acceso))
+        $enlace.TargetPath = Join-Path $Destino $programa
+        $enlace.WorkingDirectory = $Destino
+        $enlace.Description = 'VideoScriptio: convierte un video en texto, imágenes y documentos'
+        $enlace.Save()
+    }
 }
 
-$shell = New-Object -ComObject WScript.Shell
-foreach ($carpeta in @($Escritorio, $MenuInicio)) {
-    New-Item -ItemType Directory -Path $carpeta -Force | Out-Null
-    $enlace = $shell.CreateShortcut((Join-Path $carpeta $acceso))
-    $enlace.TargetPath = Join-Path $Destino $programa
-    $enlace.WorkingDirectory = $Destino
-    $enlace.Description = 'VideoScriptio: convierte un video en texto, imágenes y documentos'
-    $enlace.Save()
+# Reinstalar reemplaza solo la carpeta del programa; los datos del usuario viven en otro lugar.
+# La versión instalada no se toca hasta tener la nueva completa al lado.
+Remove-Resto $nueva
+Remove-Resto $apartada
+try {
+    New-Item -ItemType Directory -Path $nueva -Force | Out-Null
+    New-Item -ItemType File -Path (Join-Path $nueva $marca) | Out-Null
+    Copy-Item -Path (Join-Path $origen '*') -Destination $nueva -Recurse -Force
+    Confirm-Copia
+    # Si se instaló con el instalador, Windows sigue necesitando su desinstalador.
+    if (Test-Path -LiteralPath $Destino) {
+        foreach ($archivo in Get-ChildItem -LiteralPath $Destino -Filter 'unins*' -File) {
+            if (-not (Test-DesinstaladorCortado $archivo.FullName)) {
+                [IO.File]::Copy($archivo.FullName, (Join-Path $nueva $archivo.Name), $true)
+            }
+        }
+    }
+    Remove-Item -LiteralPath (Join-Path $nueva $marca) -Force
+
+    if (Test-Path -LiteralPath $Destino) {
+        try { Rename-Item -LiteralPath $Destino -NewName (Split-Path -Leaf $apartada) }
+        catch {
+            throw ('No se instaló: VideoScriptio está abierto, o hay una ventana usando su ' +
+                'carpeta. Ciérralo y vuelve a ejecutar este instalador. No se cambió nada.')
+        }
+    }
+    try {
+        Rename-Item -LiteralPath $nueva -NewName (Split-Path -Leaf $Destino)
+        New-Accesos
+    } catch {
+        # Vuelve la anterior, con los accesos que ya apuntaban a ella.
+        if (Test-Path -LiteralPath $apartada) {
+            if (Test-Path -LiteralPath $Destino) {
+                Rename-Item -LiteralPath $Destino -NewName (Split-Path -Leaf $nueva)
+            }
+            Rename-Item -LiteralPath $apartada -NewName (Split-Path -Leaf $Destino)
+        }
+        throw
+    }
+} catch {
+    Remove-Item -LiteralPath $nueva -Recurse -Force -ErrorAction SilentlyContinue
+    throw
 }
+try { Remove-Resto $apartada }
+catch { Write-Warning "Quedaron restos de la versión anterior en '$apartada'; puedes borrarlos." }
 
 Remove-Anterior
 

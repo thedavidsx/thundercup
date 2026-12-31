@@ -831,3 +831,45 @@ errores; **no contra el sitio real** ni con un certificado rechazado de verdad (
 que entrega `ssl`). (2) Si la persona no reintenta ni cancela, la carpeta parcial queda ocupando
 disco hasta que ese modelo se instale. (3) Un proxy que rechaza la conexión aparece como «sin
 conexión». (4) Si un archivo retomado no calza, hay que reintentar otra vez para bajarlo de cero.
+
+## D33 · Un instalador de un archivo, y actualizar sin escribir encima
+
+**Instalador.** `packaging/videoscriptio.iss` (Inno Setup 6) empaqueta la misma carpeta que arma
+PyInstaller: por usuario (`PrivilegesRequired=lowest`), en `%LOCALAPPDATA%\Programs\VideoScriptio`,
+en español, con accesos y desinstalación desde Configuración de Windows. No cambia el `PATH` ni las
+políticas y nunca cierra un programa. El ZIP y `instalar.ps1` siguen.
+
+**Actualizar** (instalador e `instalar.ps1`, con los mismos nombres). La versión nueva se arma al
+lado, en `VideoScriptio.nuevo`; completa, la instalada pasa a `.anterior`, la nueva toma su nombre y
+la anterior se borra. Si falla o se corta antes del cambio, la instalada no se tocó; si el segundo
+cambio de nombre falla, vuelve la anterior. Inno Setup por sí solo no restaura los archivos que
+reemplaza: por eso copia en la carpeta de al lado y hace el cambio al final, llevando consigo su
+desinstalador. Solo se borra una carpeta `.nuevo` o `.anterior` que sea una instalación, lleve la
+marca del instalador o esté vacía; un enlace no se sigue. Un corte sí deja en la carpeta del
+programa el desinstalador a medias, con su registro (`unins*.dat`) vacío; sin limpiarlo, la corrida
+siguiente creaba otro al lado. Los dos instaladores reconocen el resto por ese registro vacío.
+
+**Programa abierto.** El instalador lo detecta porque no puede abrir sus ejecutables para escribir;
+`instalar.ps1`, porque no puede renombrar la carpeta. No se cambia nada. Desinstalar también se
+niega. El instalador insiste unos diez segundos antes de concluirlo: un archivo tomado por un
+instante, como el que revisa un antivirus, hacía que se negara con el programa cerrado.
+
+**FFmpeg de la variable.** Si `VIDEOSCRIPTIO_FFMPEG_DIR` no tiene `ffmpeg` y `ffprobe` y el programa
+trae los suyos, usa los suyos y avisa una vez por carpeta (se recuerda en `preferencias.json`). En
+el `PATH` no busca. Desde el código, sin `bin`, falla con un mensaje que nombra la variable. Se
+comprueba que los archivos existan, no que funcionen.
+
+**FFmpeg fijado.** `tools/build.py` anota versión y SHA-256 de `ffmpeg.exe` y `ffprobe.exe`, y se
+detiene antes de construir si no coinciden, sin ejecutar un binario que no reconoce. `--huellas`
+muestra los del equipo para cambiarlos a propósito.
+
+**Prueba.** `--probar-instalador` compila una variante de la misma receta con otro identificador,
+otro nombre, carpetas temporales y compresión rápida, y comprueba antes y después que la entrada de
+Windows, los accesos y la carpeta del programa real no cambiaron.
+
+**Límites.** (1) Un corte justo entre los dos cambios de nombre deja el equipo sin programa hasta
+ejecutar otra vez el instalador, que lo repara. (2) El instalador que se entrega, con su
+identificador real, no se ejecuta en la prueba. (3) No está firmado; no se probó en un usuario
+estándar, en un equipo sin herramientas de desarrollo ni con `AllSigned`. (4) El instalador no
+quita la instalación con el nombre anterior del programa (`instalar.ps1`, sí; ver D23). (5)
+Desinstalar borra la carpeta del programa completa, también lo que alguien haya guardado dentro.

@@ -5,11 +5,12 @@ auditoría. Las versiones salen de `uv.lock` (versión fija y huellas); una prue
 (`tests/unit/test_inventory.py`) falla si cambia una y esta tabla no. Las licencias son las que
 declara cada paquete en sus metadatos, leídas el 27-dic-2026. No es asesoría legal.
 
-**Producto: VideoScriptio 0.2.3** (V1.1). Sin componentes nuevos respecto de la 0.2.2: en
-`uv.lock` solo cambia la versión del propio producto. Los dos modelos de voz no viajan. Una prueba
-compara esta versión con `pyproject.toml`, `uv.lock` y `videoscriptio.__version__`.
+**Producto: VideoScriptio 0.2.4** (V1.1). Respecto de la 0.2.3, en `uv.lock` solo cambia la versión
+del propio producto, y el paquete suma un instalador hecho con Inno Setup. Los dos modelos de voz no
+viajan. Una prueba compara esta versión con `pyproject.toml`, `uv.lock` y
+`videoscriptio.__version__`.
 
-**El código fuente de este repositorio es MIT. El paquete de Windows no se publica:** incluye
+**El código fuente de este repositorio es MIT. Los paquetes de Windows no se publican:** incluyen
 componentes con otras licencias. Entregarlo a terceros exige antes revisar la de FFmpeg (GPL, ver
 más abajo) y adjuntar los avisos de cada componente.
 
@@ -53,7 +54,8 @@ más abajo) y adjuntar los avisos de cada componente.
 
 | Componente | Versión | Licencia | Cómo llega |
 |---|---|---|---|
-| FFmpeg y ffprobe | 9.0.1 (compilación `essentials_build` de gyan.dev, instalada con winget) | **GPL** (la compilación usa `--enable-gpl`, no `--enable-nonfree`) | Se copian a `bin/` desde los del equipo que arma el paquete; no se versionan. Con otra compilación, esta fila cambia |
+| FFmpeg y ffprobe | 9.0.1 (compilación `essentials_build` de gyan.dev, instalada con winget) | **GPL** (la compilación usa `--enable-gpl`, no `--enable-nonfree`) | Se copian a `bin/` desde los del equipo que arma el paquete, solo si su versión y su SHA-256 son los anotados en `tools/build.py`; no se versionan |
+| Inno Setup (instalador y desinstalador) | 6.7.3 | Licencia de Inno Setup: gratis para uso no comercial | Su código viaja en `-instalador.exe` y en el desinstalador que deja; no va en el ZIP |
 | Qt | 6.12.1 | LGPL-3.0 o GPL | Dentro de las ruedas de PySide6 (DLL junto al programa, enlace dinámico) |
 | Copia de FFmpeg de Qt Multimedia | la de Qt 6.12.1 | LGPL-2.1 | Complemento `multimedia` de PySide6; solo reproduce archivos ya validados (D6) |
 | Bibliotecas de FFmpeg de OpenCV | la de opencv-python-headless 5.1.0.95 | LGPL-2.1 | Dentro de la rueda de OpenCV; VideoScriptio no abre videos con OpenCV |
@@ -81,6 +83,9 @@ Sans`). No se distribuye ninguna.
 - **Qt.** LGPL-3.0: el enlace es dinámico (DLL), así que se puede reemplazar. Entregar el paquete
   exige adjuntar el texto de la licencia y los avisos.
 - **tqdm.** MPL-2.0: archivo por archivo; no se modificó.
+- **Inno Setup.** Su autor pide una licencia comercial para uso comercial; el uso no comercial es
+  gratis. Antes de entregar el instalador en un contexto comercial hay que comprarla o dejar solo
+  el ZIP.
 - **Modelo.** MIT; el modelo no se redistribuye, lo baja cada persona.
 
 ## Auditoría de dependencias

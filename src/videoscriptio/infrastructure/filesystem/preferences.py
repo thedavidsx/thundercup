@@ -71,6 +71,21 @@ class RememberedTheme:
         self._preferences.set(self._KEY, value[: self._MAX])
 
 
+class RememberedIgnoredFolder:
+    """La carpeta de FFmpeg de la que ya se avisó. Solo se usa para no repetir el aviso."""
+
+    _KEY = "ignored_ffmpeg_folder"
+
+    def __init__(self, preferences: JsonPreferences) -> None:
+        self._preferences = preferences
+
+    def recall(self) -> str:
+        return self._preferences.get(self._KEY)
+
+    def remember(self, folder: str) -> None:
+        self._preferences.set(self._KEY, folder)
+
+
 class RememberedWindow:
     """Tamaño y posición de la ventana como un texto corto. Quien lo usa lo valida."""
 

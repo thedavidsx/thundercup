@@ -22,6 +22,7 @@ class ErrorCode(StrEnum):
     MEDIA_LIMIT_EXCEEDED = "media_limit_exceeded"
     FRAME_UNAVAILABLE = "frame_unavailable"
     ENGINE_MISSING = "engine_missing"
+    ENGINE_FOLDER_INVALID = "engine_folder_invalid"
     ENGINE_FAILED = "engine_failed"
     ENGINE_TIMEOUT = "engine_timeout"
     DESTINATION_EXISTS = "destination_exists"
