@@ -31,9 +31,16 @@ MESSAGES: dict[E, str] = {
     E.MODEL_INVALID: "Esa carpeta no contiene un modelo de faster-whisper completo. Debe tener "
     "model.bin, config.json, tokenizer.json, el vocabulario y, en los modelos grandes, "
     "preprocessor_config.json.",
-    E.DOWNLOAD_FAILED: "No se pudo descargar el modelo. Revisa la conexión y reintenta. "
-    "Mientras tanto puedes extraer capturas.",
-    E.DOWNLOAD_CORRUPT: "La descarga no coincide con el modelo esperado y se descartó. "
+    E.DOWNLOAD_FAILED: "No se pudo descargar el modelo. Puedes reintentar o usar uno de tu "
+    "equipo. Mientras tanto puedes extraer capturas.",
+    E.DOWNLOAD_OFFLINE: "No hay conexión con el sitio del modelo, o se cortó. Revisa la red y "
+    "reintenta: lo que alcanzó a bajar se conserva.",
+    E.DOWNLOAD_CERTIFICATE: "Se rechazó el certificado de seguridad del sitio y la descarga se "
+    "detuvo. Revisa la fecha del equipo, o si tu red o tu antivirus revisan las conexiones "
+    "cifradas.",
+    E.DOWNLOAD_HTTP: "El sitio del modelo respondió con un error {status}. Reintenta más tarde "
+    "o usa un modelo de tu equipo.",
+    E.DOWNLOAD_CORRUPT: "Un archivo descargado no coincide con el modelo esperado y se descartó. "
     "Puedes reintentar o seguir con capturas.",
     E.AUDIO_UNREADABLE: "No se pudo leer el audio del video.",
     E.TRANSCRIPTION_FAILED: "El motor de voz se detuvo antes de terminar.",
@@ -50,5 +57,6 @@ MESSAGES: dict[E, str] = {
 }
 
 
-def message(code: E) -> str:
-    return MESSAGES[code]
+def message(code: E, http_status: int | None = None) -> str:
+    """`http_status` completa el único mensaje que lo nombra."""
+    return MESSAGES[code].replace("{status}", str(http_status))

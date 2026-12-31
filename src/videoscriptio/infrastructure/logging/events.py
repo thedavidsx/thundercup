@@ -32,12 +32,21 @@ def log_to_file(path: Path) -> logging.Handler | None:
     return None
 
 
-def record(event: str, *, job: str = "", code: str = "", elapsed_ms: int | None = None) -> None:
+def record(
+    event: str,
+    *,
+    job: str = "",
+    code: str = "",
+    elapsed_ms: int | None = None,
+    http: int | None = None,
+) -> None:
     """Solo admite identificadores opacos; un texto o una ruta se registran como «invalid»."""
     fields = [event if _TOKEN.match(event) else "invalid"]
     for name, value in (("job", job), ("code", code)):
         if value:
             fields.append(f"{name}={value if _TOKEN.match(value) else 'invalid'}")
+    if http is not None:
+        fields.append(f"http={int(http)}")
     if elapsed_ms is not None:
         fields.append(f"ms={int(elapsed_ms)}")
     _LOGGER.info(" ".join(fields))
@@ -82,9 +91,15 @@ class LoggingJournal:
     """Implementa el puerto JobJournal con el registro de eventos."""
 
     def record(
-        self, event: str, *, job: str = "", code: str = "", elapsed_ms: int | None = None
+        self,
+        event: str,
+        *,
+        job: str = "",
+        code: str = "",
+        elapsed_ms: int | None = None,
+        http: int | None = None,
     ) -> None:
-        record(event, job=job, code=code, elapsed_ms=elapsed_ms)
+        record(event, job=job, code=code, elapsed_ms=elapsed_ms, http=http)
 
     def failure(self, error: BaseException, *, job: str = "") -> None:
         record_failure(error, job=job)

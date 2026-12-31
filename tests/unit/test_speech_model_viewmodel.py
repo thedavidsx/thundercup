@@ -13,6 +13,7 @@ from tests.security.test_model_install import (
 from videoscriptio.application.synchronization.cancellation import CancellationSource
 from videoscriptio.application.transcription.manage_model import ManageSpeechModel
 from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.logging.events import LoggingJournal
 from videoscriptio.infrastructure.transcription.models import PRECISE, SMALL, LocalSpeechModels
 from videoscriptio.presentation.viewmodels.background import BackgroundTasks
 from videoscriptio.presentation.viewmodels.speech_model import SpeechModelViewModel, format_size
@@ -26,7 +27,8 @@ def make(qapp, tmp_path):
             tmp_path / "modelos", specs, preferences, Server(content or CONTENT)
         )
         tasks = BackgroundTasks()
-        return SpeechModelViewModel(tasks, ManageSpeechModel(models)), models, tasks
+        manage = ManageSpeechModel(models, LoggingJournal())
+        return SpeechModelViewModel(tasks, manage), models, tasks
 
     return build
 
@@ -165,7 +167,7 @@ def test_the_speed_appears_only_after_it_was_measured(make):
     assert "tardó" not in vm.rows[0].detail and "tardó" not in vm.rows[1].detail
     models.record_speed("precise", 41.4)
     models.record_speed("small", 0.4)
-    vm = SpeechModelViewModel(BackgroundTasks(), ManageSpeechModel(models))
+    vm = SpeechModelViewModel(BackgroundTasks(), ManageSpeechModel(models, LoggingJournal()))
     assert "unos 41 s por cada minuto de audio" in vm.rows[0].detail
     assert "menos de 1 s por cada minuto" in vm.rows[1].detail
 

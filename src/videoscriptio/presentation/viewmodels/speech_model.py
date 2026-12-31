@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from videoscriptio.application.ports.transcription import InstalledModel, ModelOffer
 from videoscriptio.application.synchronization.cancellation import CancellationSource
 from videoscriptio.application.transcription.manage_model import FolderCheck, ManageSpeechModel
-from videoscriptio.domain.errors import ErrorCode
+from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 from videoscriptio.presentation.viewmodels.background import BackgroundTasks
 from videoscriptio.presentation.viewmodels.messages import message
 
@@ -45,6 +45,7 @@ class SpeechModelViewModel(QObject):
         self._cancellation = CancellationSource()
         self._advanced.connect(self._show_progress, Qt.ConnectionType.QueuedConnection)
         self.downloading = ""  # clave del modelo que se está bajando
+        self.retry_key = ""  # clave del modelo cuya descarga falló y se puede retomar
         self.percent = 0
         self.error = ""
         self.notice = ""
@@ -96,7 +97,8 @@ class SpeechModelViewModel(QObject):
         if self.downloading:
             return
         cancellation = self._cancellation = CancellationSource()
-        self.downloading, self.percent, self.error, self.notice = key, 0, "", ""
+        self.downloading, self.percent = key, 0
+        self._clear_messages()
         self.changed.emit()
 
         def progress(fraction: float) -> None:
@@ -104,26 +106,40 @@ class SpeechModelViewModel(QObject):
             if percent != self.percent:
                 self._advanced.emit(percent)
 
-        self._tasks.submit(
-            lambda: self._models.install(
-                key, consented=True, on_progress=progress, cancellation=cancellation
-            ),
-            self._done,
-            self._failed,
-        )
+        def work() -> VideoScriptioError | None:
+            try:
+                self._models.install(
+                    key, consented=True, on_progress=progress, cancellation=cancellation
+                )
+            except VideoScriptioError as error:
+                return error  # entera: el mensaje puede necesitar el número del servidor
+            return None
+
+        def done(error: VideoScriptioError | None) -> None:
+            if error is None:
+                self._done(None)
+            else:
+                self._download_failed(key, error.code, error.http_status)
+
+        self._tasks.submit(work, done, lambda code: self._download_failed(key, code))
+
+    def retry(self) -> None:
+        """Retoma la descarga que falló. La persona ya la había aceptado."""
+        if self.retry_key:
+            self.install(self.retry_key)
 
     def cancel(self) -> None:
         self._cancellation.request()
 
     def choose(self, key: str) -> None:
-        self.error = self.notice = ""
+        self._clear_messages()
         self._tasks.submit(lambda: self._models.choose(key), self._done, self._failed)
 
     def use_file(self, path: str) -> None:
         """La persona eligió un archivo: sirve model.bin y se usa la carpeta que lo contiene."""
         if not path:
             return
-        self.error = self.notice = ""
+        self._clear_messages()
         if PurePath(path).name.lower() != MODEL_FILE:
             self.error = f"Elige el archivo {MODEL_FILE} del modelo."
             self.changed.emit()
@@ -132,6 +148,10 @@ class SpeechModelViewModel(QObject):
         self._tasks.submit(lambda: self._models.check_folder(folder), self._checked, self._failed)
 
     # --- internos
+
+    def _clear_messages(self) -> None:
+        """Lo que quedó de la acción anterior, incluida la oferta de reintentarla."""
+        self.error = self.notice = self.retry_key = ""
 
     def _offer(self, key: str) -> ModelOffer:
         return next(offer for offer in self._offers if offer.key == key)
@@ -187,11 +207,17 @@ class SpeechModelViewModel(QObject):
                 self.error += " Sigues usando el modelo anterior."
         self.changed.emit()
 
-    def _failed(self, code: ErrorCode) -> None:
+    def _download_failed(self, key: str, code: ErrorCode, http_status: int | None = None) -> None:
+        self.retry_key = "" if code is ErrorCode.CANCELLED else key
+        self._failed(code, http_status)
+
+    def _failed(self, code: ErrorCode, http_status: int | None = None) -> None:
         self._refresh()
         cancelled = code is ErrorCode.CANCELLED
         self.error = (
-            "Descarga cancelada. Puedes seguir solo con capturas." if cancelled else (message(code))
+            "Descarga cancelada. Puedes seguir solo con capturas."
+            if cancelled
+            else message(code, http_status)
         )
         self.changed.emit()
 

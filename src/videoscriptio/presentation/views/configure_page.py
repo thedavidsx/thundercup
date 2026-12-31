@@ -204,6 +204,9 @@ class ConfigurePage(Page):
         self.model_bar.setAccessibleName("Avance de la descarga")
         self.model_cancel = button("Cancelar descarga")
         self.model_cancel.clicked.connect(model.cancel)
+        self.model_retry = button("Reintentar")
+        self.model_retry.setAccessibleName("Reintentar la descarga")
+        self.model_retry.clicked.connect(model.retry)
         self.model_folder = button("Usar uno de mi equipo", "flat")
         self.model_folder.clicked.connect(self._choose_model)
         self.model_folder_hint = label(model.folder_hint, "meta", wrap=True)
@@ -212,6 +215,7 @@ class ConfigurePage(Page):
         self._cards: list[tuple[ModelRow, QPushButton | None]] = []
         actions = QHBoxLayout()
         actions.addWidget(self.model_cancel)
+        actions.addWidget(self.model_retry)
         actions.addWidget(self.model_folder)
         actions.addStretch(1)
         host = QWidget()
@@ -285,6 +289,7 @@ class ConfigurePage(Page):
         self.model_bar.setVisible(bool(model.downloading))
         self.model_bar.setValue(model.percent)
         self.model_cancel.setVisible(bool(model.downloading))
+        self.model_retry.setVisible(bool(model.retry_key))
         self.model_folder.setVisible(not model.downloading)
         self.model_folder_hint.setVisible(not model.downloading)
         rows = model.rows

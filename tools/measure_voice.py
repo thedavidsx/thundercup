@@ -54,6 +54,7 @@ from videoscriptio.bootstrap.settings import Settings, load_settings
 from videoscriptio.domain.phrases import RawWord, group_phrases
 from videoscriptio.domain.voice_prompt import echoes_example, example_for
 from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.logging.events import LoggingJournal
 from videoscriptio.infrastructure.media.binaries import locate_binaries
 from videoscriptio.infrastructure.media.process import ProcessRunner, _environment
 from videoscriptio.infrastructure.transcription.download import HttpsDownloader
@@ -443,7 +444,8 @@ def run_worker(
 def _speech_models(data_dir: Path) -> ManageSpeechModel:
     preferences = JsonPreferences(data_dir / "preferencias.json")
     return ManageSpeechModel(
-        LocalSpeechModels(data_dir / "modelos", MODELS, preferences, HttpsDownloader())
+        LocalSpeechModels(data_dir / "modelos", MODELS, preferences, HttpsDownloader()),
+        LoggingJournal(),
     )
 
 

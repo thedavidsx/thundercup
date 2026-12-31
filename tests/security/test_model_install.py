@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import shutil
+import sys
 import urllib.error
 
 import pytest
@@ -10,6 +12,8 @@ from videoscriptio.application.synchronization.cancellation import CancellationS
 from videoscriptio.application.transcription.manage_model import ManageSpeechModel
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
 from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
+from videoscriptio.infrastructure.filesystem.workspace import FREE_MARGIN
+from videoscriptio.infrastructure.logging.events import LoggingJournal
 from videoscriptio.infrastructure.transcription.download import HttpsDownloader, _HttpsOnly
 from videoscriptio.infrastructure.transcription.models import (
     MODELS,
@@ -61,6 +65,16 @@ SPEC = spec_of(CONTENT, "mini", "org/mini")
 SPEC_128 = spec_of(CONTENT_128, "grande", "org/grande")
 
 
+def make_folder_link(link, target):
+    """Una unión en Windows (no pide permisos); un enlace simbólico en los demás."""
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 class Server:
     """`content` son los archivos de un modelo («mini»), o {repositorio: archivos} para varios."""
 
@@ -70,12 +84,12 @@ class Server:
         self.fail_on, self.on_chunk = fail_on, on_chunk
         self.urls = []
 
-    def fetch(self, url, consume):
+    def fetch(self, url, consume, offset=0, restart=lambda: None):
         self.urls.append(url)
         repository = url.split("/resolve/")[0].rsplit("/", 1)[-1]
         name = url.rsplit("/", 1)[-1]
         data = self.files[repository][name]
-        for start in range(0, len(data), 1000):
+        for start in range(offset, len(data), 1000):
             self.on_chunk()
             consume(data[start : start + 1000])
             if name == self.fail_on:
@@ -88,7 +102,7 @@ def store(tmp_path, server, specs=(SPEC,)):
 
 
 def install(models, key="mini", cancellation=None, progress=lambda _f: None):
-    ManageSpeechModel(models).install(
+    ManageSpeechModel(models, LoggingJournal()).install(
         key, consented=True, on_progress=progress, cancellation=cancellation or CancellationSource()
     )
 
@@ -96,7 +110,7 @@ def install(models, key="mini", cancellation=None, progress=lambda _f: None):
 def test_nothing_is_downloaded_without_consent(tmp_path):
     server = Server(CONTENT)
     with pytest.raises(PermissionError):
-        ManageSpeechModel(store(tmp_path, server)).install(
+        ManageSpeechModel(store(tmp_path, server), LoggingJournal()).install(
             "mini", consented=False, on_progress=print, cancellation=CancellationSource()
         )
     assert server.urls == []
@@ -123,7 +137,7 @@ def test_altered_content_is_discarded(tmp_path, name):
         install(models)
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
     assert models.installed() is None
-    assert list((tmp_path / "modelos").iterdir()) == []
+    assert not list((tmp_path / "modelos").rglob(name))  # el alterado no queda
 
 
 @pytest.mark.parametrize("name", list(CONTENT_128))
@@ -136,7 +150,7 @@ def test_altered_content_of_a_128_band_model_is_discarded_including_the_preproce
         install(models, "grande")
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
     assert models.installed() is None
-    assert list((tmp_path / "modelos").iterdir()) == []
+    assert not list((tmp_path / "modelos").rglob(name))
 
 
 def test_an_oversized_file_stops_early(tmp_path):
@@ -145,11 +159,15 @@ def test_an_oversized_file_stops_early(tmp_path):
     assert caught.value.code is ErrorCode.DOWNLOAD_CORRUPT
 
 
-def test_interrupted_and_cancelled_downloads_leave_nothing(tmp_path):
+def test_an_interrupted_download_keeps_what_it_has_and_a_cancelled_one_leaves_nothing(tmp_path):
     models = store(tmp_path, Server(CONTENT, fail_on="model.bin"))
     with pytest.raises(VideoScriptioError) as caught:
         install(models)
     assert caught.value.code is ErrorCode.DOWNLOAD_FAILED
+    assert models.installed() is None
+    [partial] = (tmp_path / "modelos").iterdir()
+    assert {path.name for path in partial.iterdir()} == set(CONTENT)
+    assert (partial / "model.bin").stat().st_size == 1000
     source = CancellationSource()
     models = store(tmp_path, Server(CONTENT, on_chunk=source.request))
     with pytest.raises(VideoScriptioError) as caught:
@@ -389,3 +407,69 @@ def test_damaged_preferences_are_ignored(tmp_path):
         assert preferences.get("a") == ""
     preferences.set("a", "ñ")
     assert preferences.get("a") == "ñ"
+
+
+# --- retomar lo que quedó a medias
+
+
+def interrupted(tmp_path):
+    with pytest.raises(VideoScriptioError):
+        install(store(tmp_path, Server(CONTENT, fail_on="model.bin")))
+    [partial] = (tmp_path / "modelos").iterdir()
+    return partial
+
+
+def test_the_space_needed_to_resume_counts_only_what_is_missing(tmp_path, monkeypatch):
+    interrupted(tmp_path)
+    missing = len(CONTENT["model.bin"]) - 1000
+    usage = shutil.disk_usage(tmp_path)
+    monkeypatch.setattr(
+        shutil, "disk_usage", lambda _p: usage._replace(free=FREE_MARGIN + missing - 1)
+    )
+    with pytest.raises(VideoScriptioError) as caught:
+        install(store(tmp_path, Server(CONTENT)))
+    assert caught.value.code is ErrorCode.NO_SPACE
+    monkeypatch.setattr(shutil, "disk_usage", lambda _p: usage._replace(free=FREE_MARGIN + missing))
+    models = store(tmp_path, Server(CONTENT))
+    install(models)
+    assert models.installed().key == "mini"
+
+
+def test_cancelling_while_the_saved_files_are_checked_removes_them(tmp_path):
+    partial = interrupted(tmp_path)
+    source = CancellationSource()
+    server = Server(CONTENT)
+    with pytest.raises(VideoScriptioError) as caught:
+        install(store(tmp_path, server), cancellation=source, progress=lambda _f: source.request())
+    assert caught.value.code is ErrorCode.CANCELLED
+    assert server.urls == [] and not partial.exists()
+
+
+def test_a_link_left_among_the_saved_files_is_not_followed(tmp_path):
+    partial = interrupted(tmp_path)
+    outside = tmp_path / "testigo"
+    outside.write_bytes(b"ajeno")
+    (partial / "model.bin").unlink()
+    try:
+        (partial / "model.bin").symlink_to(outside)
+    except OSError:
+        pytest.skip("este usuario no puede crear enlaces")
+    models = store(tmp_path, Server(CONTENT))
+    install(models)
+    assert outside.read_bytes() == b"ajeno" and models.installed().key == "mini"
+
+
+def test_a_partial_folder_that_is_a_link_is_refused(tmp_path):
+    outside = tmp_path / "ajena"
+    outside.mkdir()
+    (outside / "testigo").write_bytes(b"ajeno")
+    (tmp_path / "modelos").mkdir()
+    partial = tmp_path / "modelos" / "mini-01234567.parcial"
+    try:
+        make_folder_link(partial, outside)
+    except OSError:
+        pytest.skip("este equipo no deja crear enlaces a carpetas")
+    with pytest.raises(VideoScriptioError) as caught:
+        install(store(tmp_path, Server(CONTENT)))
+    assert caught.value.code is ErrorCode.WORKSPACE_FAILED
+    assert [path.name for path in outside.iterdir()] == ["testigo"]

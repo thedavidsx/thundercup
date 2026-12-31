@@ -807,3 +807,27 @@ de Configurar que dependan de una lista la abren y confirman con Intro, no llama
 `configure.update`.
 
 Límite: nada impide que otra lista repita el error; `ExtractionOptions` no comprueba tipos.
+
+## D32 · La descarga del modelo se retoma y la falla se explica
+
+**Qué se conserva** (reemplaza el «se descarta todo» de D9). Si la descarga falla, la carpeta
+`.parcial` se queda. Al reintentar, cada archivo completo se comprueba de nuevo con su huella y no se
+vuelve a pedir; el que quedó a medias se pide desde donde se cortó (`Range`). Si el servidor entrega
+el archivo entero, otro tramo o un 416, ese archivo parte de cero. La huella se calcula siempre
+sobre el archivo completo; si no calza se borra ese archivo, no los demás. El espacio exigido es solo
+lo que falta. La carpeta parcial no puede ser un enlace ni se siguen enlaces dentro de ella.
+
+**Qué se distingue.** Sin conexión (también un corte o un plazo vencido), certificado rechazado,
+respuesta de error del servidor (con su número) y falta de espacio. Lo demás sigue como «no se pudo
+descargar». El registro guarda `download_failed code=… http=…`; el número es lo único que viene del
+servidor. La verificación de certificados es la de Python con el almacén del sistema y no hay forma
+de apagarla.
+
+**Cancelar borra todo**, como antes: es la forma de abandonar una descarga y recuperar el espacio
+(S05). Cerrar la ventana mientras baja es cancelar.
+
+**Límites.** (1) Se probó contra un servidor local sin TLS que corta, ignora el tramo o responde
+errores; **no contra el sitio real** ni con un certificado rechazado de verdad (se simuló el error
+que entrega `ssl`). (2) Si la persona no reintenta ni cancela, la carpeta parcial queda ocupando
+disco hasta que ese modelo se instale. (3) Un proxy que rechaza la conexión aparece como «sin
+conexión». (4) Si un archivo retomado no calza, hay que reintentar otra vez para bajarlo de cero.

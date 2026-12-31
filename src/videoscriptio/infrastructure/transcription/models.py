@@ -14,12 +14,14 @@ from typing import Protocol
 from videoscriptio.application.ports.jobs import Cancellation
 from videoscriptio.application.ports.transcription import InstalledModel, ModelOffer
 from videoscriptio.domain.errors import ErrorCode, VideoScriptioError
+from videoscriptio.infrastructure.filesystem.migration import is_link
 from videoscriptio.infrastructure.filesystem.preferences import JsonPreferences
 from videoscriptio.infrastructure.filesystem.workspace import FREE_MARGIN, storage_error
 
 _CHOICE = "speech_model_choice"  # clave de un modelo propio de VideoScriptio, o FOLDER
 _FOLDER = "speech_model_folder"  # carpeta que la persona eligió
 _SPEED = "speech_speed_"
+_CHUNK = 1024 * 1024
 FOLDER = "folder"
 # Desde Whisper large-v3 el modelo usa 128 bandas y 100 idiomas. Sin preprocessor_config.json el
 # motor supone 80 y transcribe mal sin avisar.
@@ -98,7 +100,40 @@ MODELS = (PRECISE, SMALL)
 
 
 class Downloader(Protocol):
-    def fetch(self, url: str, consume: Callable[[bytes], None]) -> None: ...
+    def fetch(
+        self,
+        url: str,
+        consume: Callable[[bytes], None],
+        offset: int = 0,
+        restart: Callable[[], None] = lambda: None,
+    ) -> None:
+        """Entrega desde `offset`; si no puede, llama a `restart` y entrega todo."""
+        ...
+
+
+def _fingerprint(file: ModelFile) -> tuple[hashlib._Hash, str]:
+    """La huella vacía que corresponde al archivo y el valor que debe dar."""
+    if file.sha256:
+        return hashlib.sha256(), file.sha256
+    # Git usa SHA-1. Aquí confirma que es el objeto de la revisión fijada.
+    digest = hashlib.sha1(b"blob %d\0" % file.size, usedforsecurity=False)
+    return digest, file.git_blob
+
+
+def _saved(path: Path, file: ModelFile) -> int:
+    """Cuánto del archivo ya está en disco. Uno más largo de lo esperado no sirve."""
+    size = path.stat().st_size if path.is_file() else 0
+    return size if size <= file.size else 0
+
+
+def _open_partial(folder: Path) -> None:
+    """S05: la carpeta de un intento anterior se usa solo si es de verdad, y sin enlaces dentro."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if is_link(folder):
+        raise VideoScriptioError(ErrorCode.WORKSPACE_FAILED)
+    for item in folder.iterdir():
+        if is_link(item):
+            item.unlink()
 
 
 def missing_files(folder: Path) -> tuple[str, ...]:
@@ -146,9 +181,9 @@ def _matches(folder: Path, spec: ModelSpec) -> bool:
             if not path.is_file() or path.stat().st_size != file.size:
                 return False
             if file.git_blob:
-                digest = hashlib.sha1(b"blob %d\0" % file.size, usedforsecurity=False)
+                digest, expected = _fingerprint(file)
                 digest.update(path.read_bytes())
-                if digest.hexdigest() != file.git_blob:
+                if digest.hexdigest() != expected:
                     return False
         except OSError:
             return False
@@ -256,14 +291,18 @@ class LocalSpeechModels:
     def install(
         self, key: str, on_progress: Callable[[float], None], cancellation: Cancellation
     ) -> None:
-        """Descarga a una carpeta parcial y la publica solo si todo coincide."""
+        """Descarga a una carpeta parcial y la publica solo si todo coincide.
+
+        Si falla, la parcial se queda para retomarla; si la persona cancela, se borra.
+        """
         spec = self._spec(key)
         target = self._own_folder(spec)
         partial = target.with_suffix(".parcial")
+        cancelled = False
         try:
-            shutil.rmtree(partial, ignore_errors=True)
-            partial.mkdir(parents=True)
-            if shutil.disk_usage(partial).free < spec.size + FREE_MARGIN:
+            _open_partial(partial)
+            pending = spec.size - sum(_saved(partial / file.name, file) for file in spec.files)
+            if shutil.disk_usage(partial).free < pending + FREE_MARGIN:
                 raise VideoScriptioError(ErrorCode.NO_SPACE)
             received = 0
 
@@ -279,32 +318,61 @@ class LocalSpeechModels:
             shutil.rmtree(target, ignore_errors=True)
             partial.rename(target)
             self._preferences.set(_CHOICE, key)
+        except VideoScriptioError as error:
+            cancelled = error.code is ErrorCode.CANCELLED
+            raise
         except OSError as error:
             raise storage_error(error) from error
         finally:
-            shutil.rmtree(partial, ignore_errors=True)
+            if cancelled:
+                shutil.rmtree(partial, ignore_errors=True)
+            else:
+                with contextlib.suppress(OSError):
+                    partial.rmdir()  # solo si no quedó nada que retomar
 
     def _download(
         self, spec: ModelSpec, file: ModelFile, target: Path, advance: Callable[[int], None]
     ) -> None:
-        if file.sha256:
-            digest, expected = hashlib.sha256(), file.sha256
-        else:
-            # Git usa SHA-1. Aquí confirma que es el objeto de la revisión fijada.
-            digest = hashlib.sha1(b"blob %d\0" % file.size, usedforsecurity=False)
-            expected = file.git_blob
+        """Completa un archivo, desde cero o desde donde quedó, y comprueba la huella del total."""
+        digest, expected = _fingerprint(file)
         size = 0
-        with target.open("wb") as output:
 
-            def consume(chunk: bytes) -> None:
-                nonlocal size
-                size += len(chunk)
-                if size > file.size:
-                    raise VideoScriptioError(ErrorCode.DOWNLOAD_CORRUPT)
-                digest.update(chunk)
-                output.write(chunk)
-                advance(len(chunk))
+        def start_over() -> None:
+            nonlocal digest, size
+            advance(-size)
+            digest, size = _fingerprint(file)[0], 0
 
-            self._downloader.fetch(spec.url(file), consume)
-        if size != file.size or digest.hexdigest() != expected:
-            raise VideoScriptioError(ErrorCode.DOWNLOAD_CORRUPT)
+        if _saved(target, file):
+            with target.open("rb") as saved:
+                while chunk := saved.read(_CHUNK):
+                    digest.update(chunk)
+                    size += len(chunk)
+                    advance(len(chunk))
+            if size == file.size:
+                if digest.hexdigest() == expected:
+                    return
+                start_over()  # alguien lo alteró: se descarta y se baja de nuevo
+        try:
+            with target.open("ab" if size else "wb") as output:
+
+                def consume(chunk: bytes) -> None:
+                    nonlocal size
+                    size += len(chunk)
+                    if size > file.size:
+                        raise VideoScriptioError(ErrorCode.DOWNLOAD_CORRUPT)
+                    digest.update(chunk)
+                    output.write(chunk)
+                    advance(len(chunk))
+
+                def restart() -> None:
+                    output.seek(0)
+                    output.truncate()
+                    start_over()
+
+                self._downloader.fetch(spec.url(file), consume, size, restart)
+            if size != file.size or digest.hexdigest() != expected:
+                raise VideoScriptioError(ErrorCode.DOWNLOAD_CORRUPT)
+        except VideoScriptioError as error:
+            if error.code is ErrorCode.DOWNLOAD_CORRUPT:
+                target.unlink()
+            raise

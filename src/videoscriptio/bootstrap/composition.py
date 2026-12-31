@@ -102,7 +102,7 @@ def build_use_cases(settings: Settings) -> UseCases:
         open_video=OpenVideo(LocalSourceValidator(), FFprobeMediaProbe(binaries, runner, limits)),
         process_video=ProcessVideo(captures, transcribe, LoggingJournal()),
         workspaces=WorkspaceRoot(settings.data_dir / "trabajos"),
-        speech_model=ManageSpeechModel(models),
+        speech_model=ManageSpeechModel(models, LoggingJournal()),
         add_capture=AddCapture(store),
         read_waveform=ReadWaveform(FFmpegWaveformReader(binaries, runner, limits)),
         export_document=ExportDocumentUseCase(

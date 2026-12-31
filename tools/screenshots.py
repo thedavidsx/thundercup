@@ -11,10 +11,12 @@ uv run python tools/screenshots.py --onedrive CARPETA           (Destino dentro 
 uv run python tools/screenshots.py --reintento CARPETA          (Reintentar sin perder lo hecho)
 uv run python tools/screenshots.py --correcciones CARPETA       (pregunta y cuadro final, 911 × 512)
 uv run python tools/screenshots.py --metodos CARPETA            (Configurar con cada método elegido)
+uv run python tools/screenshots.py --descarga CARPETA           (cada falla al bajar el modelo)
 """
 
 from __future__ import annotations
 
+import errno
 import json
 import shutil
 import sys
@@ -522,6 +524,39 @@ def method_screens(window: MainWindow, output: Path, neutral: Path) -> None:
         shoot(window, output / f"configurar-{name}.png")
 
 
+class NoDownload:
+    """Una descarga que siempre falla con lo indicado. No usa la red."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def fetch(self, url, consume, offset=0, restart=lambda: None):  # noqa: ANN001, ANN201
+        raise self.error
+
+
+def download_screens(window: MainWindow, output: Path, neutral: Path) -> None:
+    """Cada falla al bajar el modelo, con «Reintentar» y «Usar uno de mi equipo»."""
+    window.configure.output_dir = neutral
+    window.show_stage(1)
+    page, model = window.configure_page, window.configure.model
+    failures = (
+        ("sin-conexion", VideoScriptioError(ErrorCode.DOWNLOAD_OFFLINE)),
+        ("certificado", VideoScriptioError(ErrorCode.DOWNLOAD_CERTIFICATE)),
+        ("error-502", VideoScriptioError(ErrorCode.DOWNLOAD_HTTP, 502)),
+        ("sin-espacio", OSError(errno.ENOSPC, "disco lleno")),
+    )
+    for width, height in ((1440, 960), (911, 512)):
+        window.resize(width, height)
+        for name, error in failures:
+            model._models._models._downloader = NoDownload(error)
+            model.install("small")
+            wait(lambda: not model.downloading)
+            settle(500)
+            page.ensureWidgetVisible(page.model_folder_hint, 0, 20)
+            settle(200)
+            shoot(window, output / f"descarga-{name}-{width}x{height}.png")
+
+
 def readme_screens(window: MainWindow, output: Path, neutral: Path) -> None:
     """Las cuatro imágenes que enlaza el README, a 1440 × 960."""
     window.resize(1440, 960)
@@ -617,6 +652,7 @@ def main() -> None:
         "--reintento": retry_screens,
         "--correcciones": lost_screens,
         "--metodos": method_screens,
+        "--descarga": download_screens,
     }.get(sys.argv[1])
     QUIET = batch is not None  # de una tanda aparte solo se guardan sus capturas
     if sys.argv[1] == "--demo" or batch:

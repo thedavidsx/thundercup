@@ -88,6 +88,9 @@ En «¿Qué quieres extraer?» marca lo que necesitas:
     ocupa menos. Al elegir una se te muestra el nombre, el tamaño, de dónde viene y dónde se
     guardará, y solo baja si pulsas **Descargar**. Si ya tienes los dos, **Usar este** cambia de uno
     a otro. La fila dice cuál modelo queda en uso.
+  - Si la descarga falla, la pantalla dice por qué: sin conexión, certificado rechazado, un error
+    del sitio (con su número) o falta de espacio. **Reintentar** conserva lo que ya se bajó y sigue
+    desde donde se cortó. **Cancelar descarga**, o cerrar la ventana mientras baja, borra lo bajado.
   - Si ya tienes un modelo compatible en el equipo, usa **Usar uno de mi equipo** y elige su
     archivo `model.bin`; se usa la carpeta que lo contiene. Si le falta algo, la pantalla dice qué.
   - **Nombres y palabras del video** (opcional): escribe nombres propios o siglas separados por
@@ -239,6 +242,10 @@ carpeta de destino.
   `ffprobe.exe`. Si la borraste, vuelve a descomprimir el ZIP.
 - **«Falta el modelo de voz»**: descarga uno o elige uno de tu equipo, como se explica arriba. O
   desmarca la transcripción y saca solo capturas.
+- **La descarga del modelo no termina**: revisa la conexión y pulsa **Reintentar**; no parte de
+  cero. Si dice que se rechazó el certificado, revisa la fecha del equipo y si tu red o tu
+  antivirus revisan las conexiones cifradas. VideoScriptio no permite saltarse esa comprobación. En
+  cualquier caso puedes usar un modelo que ya tengas con **Usar uno de mi equipo**.
 - **«El contenido no corresponde a un video…»**: el archivo no es un MP4, MOV, MKV o WebM de
   verdad, aunque su nombre lo diga.
 - **«Este equipo no puede reproducirlo»**: igual puedes extraer texto e imágenes; solo falla la

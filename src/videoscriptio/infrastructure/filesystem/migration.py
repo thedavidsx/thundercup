@@ -30,7 +30,7 @@ def migrate_data_folder(current: Path) -> None:
     legacy = legacy_data_folder(current)
     if current.is_dir() or not os.path.lexists(legacy):
         return
-    if _is_link(legacy):
+    if is_link(legacy):
         raise VideoScriptioError(ErrorCode.DATA_FOLDER_LINKED)
     # Algo que no es una carpeta ocupa el nombre nuevo, o el anterior no es una carpeta.
     if os.path.lexists(current) or not legacy.is_dir():
@@ -44,7 +44,7 @@ def migrate_data_folder(current: Path) -> None:
         raise VideoScriptioError(ErrorCode.DATA_FOLDER_BLOCKED) from error
 
 
-def _is_link(path: Path) -> bool:
+def is_link(path: Path) -> bool:
     """Enlace simbólico o unión de Windows: no se sigue."""
     if path.is_symlink():
         return True
